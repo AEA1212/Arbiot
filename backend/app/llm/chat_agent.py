@@ -90,7 +90,7 @@ def handle_guest_message(s: Session, reservation_id: str, text: str | None, *, s
         raise ValueError("unknown reservation")
     if text and store:
         s.add(Message(reservation_id=reservation_id, at=clock.now(s), incoming=True, sent_by=None, body=text, channel="chat"))
-        s.flush()
+        s.commit()  # visible to the guest's chat (and the team) at once, not only after the AI has answered
     recent_incoming = text or _last_incoming(s, reservation_id)
     flags = precheck(recent_incoming)
     ctx = g.GuestCtx(s=s, reservation_id=reservation_id)

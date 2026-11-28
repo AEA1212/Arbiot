@@ -283,12 +283,19 @@ function ChatView({ token, onLogout }: { token: string; onLogout: () => void }) 
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string>()
+  // the guest's own message is shown at once, before the server has stored it and the AI has answered
+  const [pending, setPending] = useState<{ text: string; afterId: number } | null>(null)
   const end = useRef<HTMLDivElement>(null)
+
+  const pendingStored = !!pending && !!msgs?.some((m) => m.incoming && m.id > pending.afterId && m.text === pending.text)
+  useEffect(() => {
+    if (pendingStored) setPending(null)
+  }, [pendingStored])
 
   useEffect(() => {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     end.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' })
-  }, [msgs?.length, sending])
+  }, [msgs?.length, sending, pending])
 
   useEffect(() => {
     if (meErr && meErr.includes('log in')) onLogout()
@@ -301,11 +308,14 @@ function ChatView({ token, onLogout }: { token: string; onLogout: () => void }) 
     setSending(true)
     setError(undefined)
     setText('')
+    setPending({ text: t, afterId: Math.max(0, ...(msgs ?? []).map((m) => m.id)) })
+    reload() // the server stores the message right away; pick it up while the AI is still thinking
     try {
       await api('/api/guest/chat', { body: { text: t }, token })
     } catch (err) {
       setError((err as Error).message)
       setText(t)
+      setPending(null)
     } finally {
       setSending(false)
       reload()
@@ -390,6 +400,12 @@ function ChatView({ token, onLogout }: { token: string; onLogout: () => void }) 
               </div>
             </div>
           ))}
+          {pending && !pendingStored && (
+            <div className="arbio-bubble arbio-bubble-guest-self" style={{ opacity: 0.75 }}>
+              <div>{pending.text}</div>
+              <div className="arbio-bubble-meta arbio-tabular">You · sending…</div>
+            </div>
+          )}
           {sending && (
             <div className="small arbio-subtle fst-italic d-inline-flex align-items-center gap-2">
               <span className="spinner-border spinner-border-sm" aria-hidden="true" />
