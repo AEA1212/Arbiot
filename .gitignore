@@ -1,0 +1,10 @@
+.DS_Store
+.env
+.venv/
+node_modules/
+*.db
+__pycache__/
+.pytest_cache/
+frontend/dist/
+*.db-wal
+*.db-shm
