@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { api, usePoll } from '../api'
 import { useToast } from '../components/ToastContext'
 import { addIsoDays } from '../lib/dates'
@@ -945,6 +946,220 @@ export function TeamOccupancy({ team }: { team: string }) {
             </div>
           </div>
         )}
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ finance sheet (FinOps) */
+interface FinBooking {
+  id: string; ref: string; guest: string; flat: string; city: string; channel: string; arrival: string; departure: string
+  nights: number; month: string; state: string; payment: string | null; nightly_rate: number; accommodation: number
+  cleaning: number; tax: number; extras: number; extras_detail: string; deposit: number; total: number; paid: number
+  outstanding: number; refunded: number; commission: number; net: number; coupon: string | null; policy: string | null
+  cancelled: boolean; overdue: boolean
+}
+interface FinRequest {
+  id: number; type: string; direction: 'in' | 'out'; amount: number; why: string; case_id: number | null; guest: string
+  flat: string; status: string; decided_by: string; asked: string; approver_team: string; payout: string | null
+}
+interface Finance { now: string; currency: string; bookings: FinBooking[]; requests: FinRequest[] }
+type Row = Record<string, string | number | boolean | null>
+interface Col { key: string; label: string; num?: boolean; money?: boolean; total?: boolean }
+
+const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
+const fmtMoney = (v: number) => eur.format(v)
+const CHANNEL: Record<string, string> = { airbnbOfficial: 'Airbnb', bookingcom: 'Booking.com', expedia: 'Expedia', homeaway: 'Vrbo', direct: 'Direct' }
+
+function downloadCsv(name: string, cols: Col[], rows: Row[]) {
+  const esc = (v: unknown) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
+  const csv = [cols.map((c) => esc(c.label)).join(','), ...rows.map((r) => cols.map((c) => esc(r[c.key])).join(','))].join('\n')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
+
+function Sheet({ cols, rows, rowClass, csvName }: { cols: Col[]; rows: Row[]; rowClass?: (r: Row) => string; csvName: string }) {
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
+  const sorted = sort
+    ? [...rows].sort((a, b) => {
+        const x = a[sort.key], y = b[sort.key]
+        if (typeof x === 'number' && typeof y === 'number') return (x - y) * sort.dir
+        return String(x ?? '').localeCompare(String(y ?? '')) * sort.dir
+      })
+    : rows
+  const totals = Object.fromEntries(cols.filter((c) => c.total).map((c) => [c.key, rows.reduce((s, r) => s + (Number(r[c.key]) || 0), 0)]))
+  const cell = (c: Col, v: Row[string]) =>
+    v === null || v === undefined || v === '' ? '–' : c.money ? fmtMoney(Number(v)) : c.num ? Number(v).toLocaleString('de-DE') : String(v)
+  return (
+    <div className="d-flex flex-column gap-2">
+      <div className="d-flex align-items-center gap-2">
+        <span className="ark-t-mono-11uc arbio-subtle">{rows.length} rows · click a column to sort</span>
+        <button type="button" className="btn ark-btn ark-btn-sm ark-btn-outline ms-auto" onClick={() => downloadCsv(csvName, cols, sorted)}>
+          <i className="bi bi-download" aria-hidden="true" /> Download CSV
+        </button>
+      </div>
+      <div className="arbio-fin-wrap">
+        <table className="arbio-fin">
+          <thead>
+            <tr>
+              {cols.map((c) => (
+                <th key={c.key} className={c.num || c.money ? 'num' : ''} aria-sort={sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" onClick={() => setSort(sort?.key === c.key ? { key: c.key, dir: sort.dir === 1 ? -1 : 1 } : { key: c.key, dir: c.num || c.money ? -1 : 1 })}>
+                    {c.label}{sort?.key === c.key ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((r, i) => (
+              <tr key={i} className={rowClass?.(r) ?? ''}>
+                {cols.map((c) => <td key={c.key} className={c.num || c.money ? 'num arbio-tabular' : ''}>{cell(c, r[c.key])}</td>)}
+              </tr>
+            ))}
+            {rows.length === 0 && <tr><td colSpan={cols.length} className="text-center arbio-subtle p-4">No rows for these filters.</td></tr>}
+          </tbody>
+          {Object.keys(totals).length > 0 && rows.length > 0 && (
+            <tfoot>
+              <tr>
+                {cols.map((c, i) => (
+                  <td key={c.key} className={c.num || c.money ? 'num arbio-tabular' : ''}>
+                    {i === 0 ? 'Total' : c.total ? (c.money ? fmtMoney(totals[c.key]) : totals[c.key].toLocaleString('de-DE')) : ''}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+    </div>
+  )
+}
+
+type FinView = 'bookings' | 'requests' | 'channels' | 'flats'
+
+export function TeamFinance({ team }: { team: string }) {
+  const [data] = usePoll<Finance>(`/api/teams/${team}/finance`, 8000)
+  const [view, setView] = useState<FinView>('bookings')
+  const [month, setMonth] = useState('all')
+  const [channel, setChannel] = useState('all')
+  const [city, setCity] = useState('all')
+  const [pay, setPay] = useState('all')
+  const [q, setQ] = useState('')
+  if (!data) return <div className="p-4 text-center small arbio-subtle">Loading finance sheet…</div>
+
+  const months = [...new Set(data.bookings.map((b) => b.month))].sort()
+  const channels = [...new Set(data.bookings.map((b) => b.channel))].sort()
+  const cities = [...new Set(data.bookings.map((b) => b.city))].sort()
+  const b = data.bookings.filter((x) =>
+    (month === 'all' || x.month === month) && (channel === 'all' || x.channel === channel) && (city === 'all' || x.city === city) &&
+    (pay === 'all' || (pay === 'open' ? x.outstanding > 0 : pay === 'paid' ? x.payment === 'paid' : pay === 'refunded' ? x.refunded > 0 || x.cancelled : true)) &&
+    (!q || `${x.guest} ${x.flat} ${x.ref} ${x.id}`.toLowerCase().includes(q.toLowerCase())))
+  const live = b.filter((x) => !x.cancelled)
+  const sum = (arr: FinBooking[], k: keyof FinBooking) => arr.reduce((s, x) => s + (Number(x[k]) || 0), 0)
+  const reqOut = data.requests.filter((r) => r.direction === 'out')
+  const approvedOut = reqOut.filter((r) => r.status === 'approved').reduce((s, r) => s + r.amount, 0)
+  const pendingOut = reqOut.filter((r) => r.status === 'pending').reduce((s, r) => s + r.amount, 0)
+  const openCount = live.filter((x) => x.outstanding > 0).length
+  const overdueCount = live.filter((x) => x.overdue).length
+
+  const bookingCols: Col[] = [
+    { key: 'ref', label: 'Booking' }, { key: 'guest', label: 'Guest' }, { key: 'flat', label: 'Flat' }, { key: 'channel_label', label: 'Channel' },
+    { key: 'arrival', label: 'Arrival' }, { key: 'departure', label: 'Departure' }, { key: 'nights', label: 'Nights', num: true, total: true },
+    { key: 'nightly_rate', label: 'Rate/night', money: true }, { key: 'accommodation', label: 'Accommodation', money: true, total: true },
+    { key: 'cleaning', label: 'Cleaning', money: true, total: true }, { key: 'extras', label: 'Extras', money: true, total: true },
+    { key: 'tax', label: 'Tax', money: true, total: true }, { key: 'total', label: 'Total', money: true, total: true },
+    { key: 'paid', label: 'Paid', money: true, total: true }, { key: 'outstanding', label: 'Outstanding', money: true, total: true },
+    { key: 'refunded', label: 'Refunded', money: true, total: true }, { key: 'commission', label: 'Commission', money: true, total: true },
+    { key: 'net', label: 'Net', money: true, total: true }, { key: 'payment_label', label: 'Payment' }, { key: 'state_label', label: 'Status' },
+    { key: 'extras_detail', label: 'Extras detail' },
+  ]
+  const bookingRows: Row[] = b.map((x) => ({
+    ...x, channel_label: CHANNEL[x.channel] ?? x.channel, payment_label: (x.payment ?? '').split('_').join(' '),
+    state_label: x.state.split('_').join(' '),
+  }))
+
+  const reqCols: Col[] = [
+    { key: 'id', label: '#', num: true }, { key: 'type', label: 'Type' }, { key: 'amount', label: 'Amount', money: true, total: true },
+    { key: 'why', label: 'Why' }, { key: 'guest', label: 'Guest' }, { key: 'flat', label: 'Flat' }, { key: 'case', label: 'Case' },
+    { key: 'status', label: 'Decision' }, { key: 'decided_by', label: 'Decided by' }, { key: 'payout', label: 'Payout task' }, { key: 'asked', label: 'Asked' },
+  ]
+  const reqRows: Row[] = data.requests.map((r) => ({ ...r, case: r.case_id ? `#${r.case_id}` : '', payout: r.payout ?? '' }))
+
+  const group = (key: (x: FinBooking) => string) => {
+    const m = new Map<string, FinBooking[]>()
+    live.forEach((x) => m.set(key(x), [...(m.get(key(x)) ?? []), x]))
+    return [...m.entries()].map(([k, xs]) => {
+      const gross = sum(xs, 'total'), comm = sum(xs, 'commission'), nights = sum(xs, 'nights')
+      return { name: k, bookings: xs.length, nights, gross: Math.round(gross * 100) / 100, paid: sum(xs, 'paid'),
+        outstanding: sum(xs, 'outstanding'), commission: comm, commission_pct: gross ? `${(100 * comm / gross).toFixed(1)} %` : '–',
+        adr: nights ? Math.round((sum(xs, 'accommodation') / nights) * 100) / 100 : 0, net: sum(xs, 'net') } as Row
+    }).sort((a, c) => Number(c.gross) - Number(a.gross))
+  }
+  const groupCols = (first: string): Col[] => [
+    { key: 'name', label: first }, { key: 'bookings', label: 'Bookings', num: true, total: true }, { key: 'nights', label: 'Nights', num: true, total: true },
+    { key: 'adr', label: 'Avg rate/night', money: true }, { key: 'gross', label: 'Gross', money: true, total: true },
+    { key: 'paid', label: 'Paid', money: true, total: true }, { key: 'outstanding', label: 'Outstanding', money: true, total: true },
+    { key: 'commission', label: 'Commission', money: true, total: true }, { key: 'commission_pct', label: 'Commission %' },
+    { key: 'net', label: 'Net', money: true, total: true },
+  ]
+
+  return (
+    <div className="d-flex flex-column gap-4">
+      <div className="ark-meta-strip" style={{ '--ark-meta-cols': 6 } as CSSProperties}>
+        <div className="ark-meta-cell"><span className="ark-t-mono-11uc arbio-subtle">Gross booked</span><span className="ark-t-display-20 arbio-tabular">{fmtMoney(sum(live, 'total'))}</span><span className="ark-t-mono-11uc arbio-subtle">{live.length} bookings · {sum(live, 'nights')} nights</span></div>
+        <div className="ark-meta-cell"><span className="ark-t-mono-11uc arbio-subtle">Collected</span><span className="ark-t-display-20 arbio-tabular">{fmtMoney(sum(live, 'paid'))}</span><span className="ark-t-mono-11uc arbio-subtle">paid by guests</span></div>
+        <div className="ark-meta-cell"><span className="ark-t-mono-11uc arbio-subtle">Outstanding</span><span className="ark-t-display-20 arbio-tabular" style={openCount ? { color: 'var(--ark-urgent)' } : undefined}>{fmtMoney(sum(live, 'outstanding'))}</span><span className="ark-t-mono-11uc arbio-subtle">{openCount} bookings{overdueCount ? ` · ${overdueCount} already arrived` : ''}</span></div>
+        <div className="ark-meta-cell"><span className="ark-t-mono-11uc arbio-subtle">Channel commission</span><span className="ark-t-display-20 arbio-tabular">{fmtMoney(sum(live, 'commission'))}</span><span className="ark-t-mono-11uc arbio-subtle">taxes {fmtMoney(sum(live, 'tax'))}</span></div>
+        <div className="ark-meta-cell"><span className="ark-t-mono-11uc arbio-subtle">Net revenue</span><span className="ark-t-display-20 arbio-tabular">{fmtMoney(sum(live, 'net'))}</span><span className="ark-t-mono-11uc arbio-subtle">after commission and tax</span></div>
+        <div className="ark-meta-cell"><span className="ark-t-mono-11uc arbio-subtle">Money out</span><span className="ark-t-display-20 arbio-tabular">{fmtMoney(approvedOut)}</span><span className="ark-t-mono-11uc arbio-subtle">approved · {fmtMoney(pendingOut)} waiting · refunds {fmtMoney(sum(b, 'refunded'))}</span></div>
+      </div>
+
+      <div className="d-flex flex-wrap align-items-center gap-2">
+        <div className="d-inline-flex flex-wrap gap-2" role="tablist" aria-label="Sheet">
+          {([['bookings', 'Bookings'], ['requests', `Money requests (${data.requests.length})`], ['channels', 'By channel'], ['flats', 'By flat']] as [FinView, string][]).map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={view === k}
+              className={`btn ark-btn ark-btn-sm ark-btn-pill ${view === k ? 'ark-btn-primary' : 'ark-btn-outline'}`} onClick={() => setView(k)}>{l}</button>
+          ))}
+        </div>
+        {view !== 'requests' && (
+          <div className="d-flex flex-wrap gap-2 ms-auto">
+            <select className="form-select form-select-sm w-auto arbio-fin-select" aria-label="Arrival month" value={month} onChange={(e) => setMonth(e.target.value)}>
+              <option value="all">All months</option>{months.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+            <select className="form-select form-select-sm w-auto arbio-fin-select" aria-label="Channel" value={channel} onChange={(e) => setChannel(e.target.value)}>
+              <option value="all">All channels</option>{channels.map((c) => <option key={c} value={c}>{CHANNEL[c] ?? c}</option>)}
+            </select>
+            <select className="form-select form-select-sm w-auto arbio-fin-select" aria-label="City" value={city} onChange={(e) => setCity(e.target.value)}>
+              <option value="all">All cities</option>{cities.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select className="form-select form-select-sm w-auto arbio-fin-select" aria-label="Payment" value={pay} onChange={(e) => setPay(e.target.value)}>
+              <option value="all">Any payment</option><option value="open">Outstanding</option><option value="paid">Paid</option><option value="refunded">Refunded / cancelled</option>
+            </select>
+            <input className="form-control form-control-sm" style={{ width: 180 }} aria-label="Search" placeholder="Guest, flat, booking…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+        )}
+      </div>
+
+      {view === 'bookings' && (
+        <Sheet cols={bookingCols} rows={bookingRows} csvName="arbiot-bookings.csv"
+          rowClass={(r) => (r.cancelled ? 'is-cancelled' : r.overdue ? 'is-overdue' : Number(r.outstanding) > 0 ? 'is-open' : '')} />
+      )}
+      {view === 'requests' && (
+        <Sheet cols={reqCols} rows={reqRows} csvName="arbiot-money-requests.csv"
+          rowClass={(r) => (r.status === 'pending' ? 'is-open' : r.status === 'rejected' ? 'is-cancelled' : '')} />
+      )}
+      {view === 'channels' && <Sheet cols={groupCols('Channel')} rows={group((x) => CHANNEL[x.channel] ?? x.channel)} csvName="arbiot-by-channel.csv" />}
+      {view === 'flats' && <Sheet cols={groupCols('Flat')} rows={group((x) => x.flat)} csvName="arbiot-by-flat.csv" />}
+
+      <div className="d-flex flex-wrap gap-3 small arbio-subtle">
+        <span className="d-inline-flex align-items-center gap-2"><span className="arbio-fin-key is-open" />Not fully paid</span>
+        <span className="d-inline-flex align-items-center gap-2"><span className="arbio-fin-key is-overdue" />Guest arrived, still unpaid</span>
+        <span className="d-inline-flex align-items-center gap-2"><span className="arbio-fin-key is-cancelled" />Cancelled / rejected</span>
+        <span>Net = total − channel commission − tax. Money requests come from AI proposals and need a person’s approval.</span>
       </div>
     </div>
   )

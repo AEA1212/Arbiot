@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { api, getActor, setActorName, TEAM_SHORT, usePoll } from '../api'
 import { useToast } from '../components/ToastContext'
 import { playAlert, unlockAudio, useSoundSetting } from '../lib/sound'
-import { TeamData, TeamKnowledge, TeamOccupancy, TeamRules, TeamSchedule } from './TeamTools'
+import { TeamData, TeamFinance, TeamKnowledge, TeamOccupancy, TeamRules, TeamSchedule } from './TeamTools'
 
 interface TeamNotification {
   id: number
@@ -28,6 +28,7 @@ export interface Team {
   oncall_note?: string
   knowledge_review?: number
   has_occupancy?: boolean
+  has_finance?: boolean
 }
 
 interface CaseRow {
@@ -112,12 +113,13 @@ const STATUS_LABEL: Record<string, string> = {
 }
 
 type Filter = 'all' | 'ok' | 'overdue'
-type TabKey = 'cases' | 'schedule' | 'occupancy' | 'knowledge' | 'data' | 'rules'
+type TabKey = 'cases' | 'schedule' | 'occupancy' | 'finance' | 'knowledge' | 'data' | 'rules'
 
 const TABS: { key: TabKey; label: string; icon: string }[] = [
   { key: 'cases', label: 'Cases', icon: 'bi-inbox' },
   { key: 'schedule', label: 'Schedule', icon: 'bi-calendar3' },
   { key: 'occupancy', label: 'Occupancy', icon: 'bi-building' },
+  { key: 'finance', label: 'Finance sheet', icon: 'bi-cash-stack' },
   { key: 'knowledge', label: 'Knowledge', icon: 'bi-book' },
   { key: 'data', label: 'Data', icon: 'bi-table' },
   { key: 'rules', label: 'Rules & settings', icon: 'bi-sliders' },
@@ -389,7 +391,7 @@ export default function TeamDashboard({ team }: { team: string }) {
         aria-label="Team tools"
         {...({ focusgroup: 'tablist nomemory' } as Record<string, string>)}
       >
-        {TABS.filter((t) => t.key !== 'occupancy' || current?.has_occupancy).map((t) => {
+        {TABS.filter((t) => (t.key !== 'occupancy' || current?.has_occupancy) && (t.key !== 'finance' || current?.has_finance)).map((t) => {
           const isSelected = tab === t.key
           return (
             <button
@@ -426,6 +428,13 @@ export default function TeamDashboard({ team }: { team: string }) {
           {current && !current.has_occupancy
             ? <div className="small arbio-subtle">This team has no occupancy view.</div>
             : <TeamOccupancy team={team} />}
+        </div>
+      )}
+      {tab === 'finance' && (
+        <div role="tabpanel" aria-labelledby="team-tab-finance" className="overflow-auto p-4">
+          {current && !current.has_finance
+            ? <div className="small arbio-subtle">The finance sheet belongs to FinOps.</div>
+            : <TeamFinance team={team} />}
         </div>
       )}
       {tab === 'knowledge' && (

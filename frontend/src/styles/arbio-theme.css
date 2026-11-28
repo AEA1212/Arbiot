@@ -1742,3 +1742,23 @@ dialog::backdrop {
 
 /* ---------- alert sound toggle */
 .arbio-sound-on { border-color: var(--ark-ok) !important; color: var(--ark-ok) !important; }
+
+/* ---------- finance sheet (FinOps) */
+.arbio-fin-wrap { overflow: auto; max-height: 62vh; border: 1px solid var(--ark-divider-medium); border-radius: var(--ark-radius-lg); background-color: var(--ark-background-raised); }
+.arbio-fin { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8rem; }
+.arbio-fin th, .arbio-fin td { padding: 0.4rem 0.65rem; border-bottom: 1px solid var(--ark-divider); white-space: nowrap; }
+.arbio-fin td:last-child { white-space: normal; min-width: 180px; }
+.arbio-fin thead th { position: sticky; top: 0; z-index: 1; background-color: var(--ark-background-secondary); border-bottom: 1px solid var(--ark-divider-strong); }
+.arbio-fin thead th button { border: 0; background: none; padding: 0; color: var(--ark-text-subtle); font-family: var(--ark-font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; }
+.arbio-fin thead th button:focus-visible { outline: 2px solid var(--ark-text-default); outline-offset: 2px; }
+.arbio-fin .num { text-align: right; }
+.arbio-fin tbody tr:hover td { background-color: var(--ark-background-secondary); }
+.arbio-fin tfoot td { position: sticky; bottom: 0; background-color: var(--ark-background-secondary); border-top: 1px solid var(--ark-divider-strong); font-weight: 600; }
+.arbio-fin tr.is-open td { background-color: color-mix(in oklab, var(--ark-high-soft) 70%, transparent); }
+.arbio-fin tr.is-overdue td { background-color: color-mix(in oklab, var(--ark-urgent-soft) 80%, transparent); }
+.arbio-fin tr.is-cancelled td { color: var(--ark-text-subtle); }
+.arbio-fin-key { width: 18px; height: 11px; border-radius: 3px; display: inline-block; border: 1px solid var(--ark-divider-medium); }
+.arbio-fin-key.is-open { background-color: var(--ark-high-soft); }
+.arbio-fin-key.is-overdue { background-color: var(--ark-urgent-soft); }
+.arbio-fin-key.is-cancelled { background-color: var(--ark-background-secondary); }
+.arbio-fin-select { min-width: 150px; padding-right: 2.25rem !important; }

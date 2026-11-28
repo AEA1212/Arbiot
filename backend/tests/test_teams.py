@@ -76,3 +76,16 @@ def test_occupancy_per_team(s):
     assert team_tools.team_occupancy("finops", "2026-11-28", 14, s)["color_by"] == "payment"
     with pytest.raises(HTTPException):
         team_tools.team_occupancy("guest_experience", None, 14, s)
+
+
+def test_finance_sheet_is_finops_only_and_adds_up(s):
+    f = team_tools.team_finance("finops", s)
+    assert len(f["bookings"]) == 95
+    b = next(x for x in f["bookings"] if x["id"] == "rsv-198d6c3f0eda")       # Daniel: awaiting charge, nothing paid
+    assert b["outstanding"] == b["total"] and b["paid"] == 0
+    carlos = next(x for x in f["bookings"] if x["id"] == "rsv-7d4f21c4d58c")
+    assert "Garage space" in carlos["extras_detail"]
+    for x in f["bookings"]:
+        assert x["outstanding"] >= 0 and x["total"] >= x["commission"]
+    with pytest.raises(HTTPException):
+        team_tools.team_finance("guest_comm_de_at", s)

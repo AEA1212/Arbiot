@@ -440,3 +440,68 @@ def team_occupancy(team: str, start: str | None = None, days: int = 14, s: Sessi
         "summary": {**totals, "flats": len(flats), "occupancy_pct": round(100 * sum(per_night) / (n * days)),
                     "tonight": per_night[tonight] if 0 <= tonight < days else None},
     }
+
+
+# ------------------------------------------------------------------ finance sheet (FinOps)
+OPEN_PAYMENT = ("pending", "awaiting_charge", "partially_paid", "charge_failed", "payment_invalid")
+FINANCE_TEAMS = [FIN]
+
+
+@router.get("/teams/{team}/finance")
+def team_finance(team: str, s: Session = Depends(get_session)):
+    """Every money figure in one sheet: bookings with their price breakdown, and all money requests."""
+    from ..models import Case, Task
+    _team(team)
+    if team not in FINANCE_TEAMS:
+        raise HTTPException(403, "The finance sheet belongs to FinOps")
+    now = clock.now(s)
+    bookings = []
+    for r in sorted(s.exec(select(Reservation)).all(), key=lambda r: r.arrival):
+        p = r.doc.get("pricing") or {}
+        total = float(r.doc.get("totalPrice") or 0)
+        paid = float(r.doc.get("totalPaid") or 0)
+        extras = p.get("extras") or []
+        extras_total = sum(float(e.get("amount") or 0) for e in extras if isinstance(e, dict))
+        commission = float((p.get("channelPricing") or {}).get("commissionAmount") or 0)
+        tax = float(p.get("taxAmount") or 0)
+        cancelled = r.state in INACTIVE
+        open_payment = (r.payment_state in OPEN_PAYMENT) and not cancelled
+        outstanding = round(max(total - paid, 0), 2) if open_payment else 0.0
+        refunded = round(max(total - paid, 0), 2) if r.payment_state in ("refunded", "partially_refunded") else 0.0
+        nights = max((r.departure.date() - r.arrival.date()).days, 0)
+        n = s.get(Node, r.unit_id)
+        bookings.append({
+            "id": r.resource_id, "ref": r.channel_reservation_id or r.external_id, "guest": r.guest_name,
+            "flat": n.name if n else r.unit_id, "city": n.city if n else "", "channel": r.channel,
+            "arrival": r.arrival.date().isoformat(), "departure": r.departure.date().isoformat(), "nights": nights,
+            "month": r.arrival.strftime("%Y-%m"), "state": r.state, "payment": r.payment_state,
+            "nightly_rate": float(p.get("nightlyRate") or 0), "accommodation": float(p.get("accommodation") or 0),
+            "cleaning": float(p.get("cleaningFee") or 0), "tax": tax, "extras": round(extras_total, 2),
+            "extras_detail": ", ".join(f"{e.get('name')} {e.get('amount')} ({e.get('status', 'booked')})" for e in extras
+                                       if isinstance(e, dict)),
+            "deposit": float(p.get("securityDepositFee") or 0), "total": round(total, 2), "paid": round(paid, 2),
+            "outstanding": outstanding, "refunded": refunded, "commission": round(commission, 2),
+            "net": round(total - commission - tax, 2) if not cancelled else round(paid - refunded, 2),
+            "coupon": p.get("couponCode"), "policy": r.doc.get("cancellationPolicy"), "cancelled": cancelled,
+            "overdue": open_payment and r.arrival <= now,
+        })
+    requests = []
+    for a in s.exec(select(Approval).where(Approval.action.in_(["compensation", "payment_link", "spend"]))
+                    .order_by(Approval.id.desc())).all():
+        prm = a.params or {}
+        c = s.get(Case, a.case_id) if a.case_id else None
+        rsv = s.get(Reservation, prm.get("reservation_id") or (c.reservation_id if c else None) or "")
+        payout = None
+        if c is not None and a.action == "compensation" and a.status == "approved":
+            t = next((t for t in s.exec(select(Task).where(Task.case_id == c.id, Task.team == FIN)).all()
+                      if "compensation" in t.description.lower()), None)
+            payout = t.status if t else None
+        requests.append({
+            "id": a.id, "type": {"compensation": "Compensation", "payment_link": "Payment link", "spend": "Spending"}[a.action],
+            "direction": "in" if a.action == "payment_link" else "out", "amount": float(prm.get("amount") or 0),
+            "why": (prm.get("reason") or prm.get("purpose") or a.reason or "")[:160], "case_id": a.case_id,
+            "guest": rsv.guest_name if rsv else "", "flat": _name(s, rsv.unit_id) if rsv else (_name(s, c.unit_id) if c else ""),
+            "status": a.status, "decided_by": a.decided_by or "", "asked": human(a.created_at), "approver_team": a.team,
+            "payout": payout,
+        })
+    return {"now": now.strftime("%Y-%m-%dT%H:%M"), "currency": "EUR", "bookings": bookings, "requests": requests}
