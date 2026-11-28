@@ -138,7 +138,8 @@ def _data_update(s: Session, ev: Event):
         day = ev.at.date()
         for j in s.exec(select(Job).where(Job.unit_id == refs["unitResourceId"], Job.department == "housekeeping")).all():
             if j.scheduled_at and j.scheduled_at.date() == day and j.status != "finished":
-                j.status = "finished"
+                from .partners import finish_job
+                finish_job(s, j, ev.source or "Cleaner", "reported finished", notify_team=False)
                 j.finished_at = ev.at
                 s.add(j)
     s.commit()

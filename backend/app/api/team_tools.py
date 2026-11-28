@@ -145,21 +145,52 @@ def setting_update(key: str, body: SettingIn, s: Session = Depends(get_session))
 
 
 # ------------------------------------------------------------------ data
+# Each table returns "status": one entry per row, the kind of unsettled item (or None when settled),
+# and "legend": what each kind means. The page highlights each kind differently.
+UNSETTLED = {
+    "overdue": "Guest arrived, not paid",
+    "failed": "Payment failed / device offline / event failed",
+    "awaiting": "Awaiting charge",
+    "pending": "Payment pending",
+    "partial": "Partly paid",
+    "waiting_ok": "Waiting for a person's OK",
+    "not_paid_out": "Approved, not paid out yet",
+    "late": "Planned time passed, not done",
+    "low": "Low battery",
+    "broken": "Broken equipment",
+}
+
+
+def _legend(status: list) -> dict:
+    return {k: UNSETTLED[k] for k in UNSETTLED if k in status}
+
+
+def _pay_status(r: Reservation, now) -> str | None:
+    if r.state in INACTIVE or r.payment_state in (None, "paid", "refunded", "partially_refunded"):
+        return None
+    if r.payment_state in ("charge_failed", "payment_invalid"):
+        return "failed"
+    if r.arrival <= now:
+        return "overdue"
+    return {"awaiting_charge": "awaiting", "pending": "pending", "partially_paid": "partial"}.get(r.payment_state, "pending")
+
+
 def _t_reservations(s: Session, team: str, now) -> dict:
-    rows = []
+    rows, status = [], []
     for r in s.exec(select(Reservation).order_by(Reservation.arrival)).all():
         if r.departure < now - timedelta(days=3) or r.arrival > now + timedelta(days=21):
             continue
         p = r.doc.get("pricing") or {}
         rows.append([r.resource_id, r.guest_name, _name(s, r.unit_id), r.channel, human(r.arrival), human(r.departure),
                      r.state, r.payment_state, f"{r.doc.get('totalPrice', '')} {p.get('currency', '')}", r.doc.get("totalPaid")])
+        status.append(_pay_status(r, now))
     return {"columns": ["Booking", "Guest", "Flat", "Channel", "Arrival", "Departure", "State", "Payment", "Total", "Paid"],
-            "rows": rows, "note": "Bookings from 3 days ago to 3 weeks ahead."}
+            "rows": rows, "status": status, "legend": _legend(status), "note": "Bookings from 3 days ago to 3 weeks ahead."}
 
 
 def _t_flats(s: Session, team: str, now) -> dict:
     city = _city_of_team(team)
-    rows = []
+    rows, status = [], []
     for u in s.exec(select(Node).where(Node.layer == "unit")).all():
         if city and u.city != city:
             continue
@@ -169,25 +200,30 @@ def _t_flats(s: Session, team: str, now) -> dict:
                      if r.arrival <= now < r.departure and r.state not in ("cancelled", "expired")), None)
         rows.append([u.resource_id, u.name, u.city, u.doc.get("maxOccupancy"), stay.guest_name if stay else "empty",
                      ", ".join(broken) or "all working"])
-    return {"columns": ["Flat id", "Flat", "City", "Max guests", "Now", "Broken equipment"], "rows": rows}
+        status.append("broken" if broken else None)
+    return {"columns": ["Flat id", "Flat", "City", "Max guests", "Now", "Broken equipment"], "rows": rows,
+            "status": status, "legend": _legend(status)}
 
 
 def _t_locks(s: Session, team: str, now) -> dict:
+    from .. import settings as cfg
     city = _city_of_team(team)
-    rows = []
+    warn = float(cfg.get(s, "lock_battery.warn_pct"))
+    rows, status = [], []
     for d in s.exec(select(LockDevice)).all():
         n = s.get(Node, d.scope_id) if d.scope_id else None
         if city and n is not None and n.city != city:
             continue
         rows.append([d.name, n.name if n else "", "battery" if d.provider == "vendor_b" else "mains",
                      f"{d.battery}%" if d.battery is not None else "–", d.status, human(d.last_seen)])
+        status.append("failed" if d.status != "online" else "low" if d.battery is not None and d.battery < warn else None)
     return {"columns": ["Lock", "Where", "Power", "Battery", "Status", "Last seen"], "rows": rows,
-            "note": "Codes are never shown here; they stay in the vault."}
+            "status": status, "legend": _legend(status), "note": "Codes are never shown here; they stay in the vault."}
 
 
 def _t_plan(s: Session, team: str, now) -> dict:
     city = _city_of_team(team)
-    rows = []
+    rows, status = [], []
     for j in s.exec(select(Job).order_by(Job.scheduled_at)).all():
         n = s.get(Node, j.unit_id)
         if (city and n and n.city != city) or not j.scheduled_at or j.scheduled_at < now - timedelta(days=2) \
@@ -195,25 +231,37 @@ def _t_plan(s: Session, team: str, now) -> dict:
             continue
         rows.append([j.id, j.name, n.name if n else j.unit_id, j.department, human(j.scheduled_at), j.status,
                      ", ".join(j.assignees or []), j.notes or "", f"#{j.case_id}" if j.case_id else ""])
+        status.append("late" if j.status != "finished" and j.scheduled_at < now else None)
     return {"columns": ["Job", "What", "Flat", "Department", "Planned", "Status", "Who", "Notes", "Case"], "rows": rows,
-            "note": "Cleaning and repair plan, 2 days back to 2 weeks ahead."}
+            "status": status, "legend": _legend(status), "note": "Cleaning and repair plan, 2 days back to 2 weeks ahead."}
 
 
 def _t_money(s: Session, team: str, now) -> dict:
-    rows = []
+    from ..models import Task
+    rows, status = [], []
     for a in s.exec(select(Approval).where(Approval.action.in_(["compensation", "payment_link", "spend"]))
                     .order_by(Approval.id.desc())).all():
         p = a.params or {}
         rows.append([a.id, a.action.replace("_", " "), p.get("amount"), (p.get("reason") or p.get("purpose") or "")[:120],
                      f"#{a.case_id}" if a.case_id else "", a.status, a.decided_by or "", human(a.created_at)])
-    return {"columns": ["#", "Type", "EUR", "Why", "Case", "Status", "Decided by", "Asked"], "rows": rows}
+        st = None
+        if a.status == "pending":
+            st = "waiting_ok"
+        elif a.status == "approved" and a.action == "compensation" and a.case_id:
+            payout = [t for t in s.exec(select(Task).where(Task.case_id == a.case_id, Task.team == FIN)).all()
+                      if "compensation" in t.description.lower()]
+            st = "not_paid_out" if any(t.status != "done" for t in payout) else None
+        status.append(st)
+    return {"columns": ["#", "Type", "EUR", "Why", "Case", "Status", "Decided by", "Asked"], "rows": rows,
+            "status": status, "legend": _legend(status)}
 
 
 def _t_events(s: Session, team: str, now) -> dict:
-    rows = [[e.id, human(e.at), e.kind, e.source, e.text[:140], e.status, f"#{e.case_id}" if e.case_id else ""]
-            for e in s.exec(select(Event).where(Event.status.in_(["processed", "failed"])).order_by(Event.at.desc())).all()[:200]]
+    evs = s.exec(select(Event).where(Event.status.in_(["processed", "failed"])).order_by(Event.at.desc())).all()[:200]
+    rows = [[e.id, human(e.at), e.kind, e.source, e.text[:140], e.status, f"#{e.case_id}" if e.case_id else ""] for e in evs]
+    status = ["failed" if e.status == "failed" else None for e in evs]
     return {"columns": ["#", "When", "Kind", "From", "What", "Status", "Case"], "rows": rows,
-            "note": "Everything the system received, newest first."}
+            "status": status, "legend": _legend(status), "note": "Everything the system received, newest first."}
 
 
 DATA_TABLES = {

@@ -6,6 +6,7 @@ import ThemeToggle from './components/ThemeToggle'
 import GuestChat from './pages/GuestChat'
 import Demo from './pages/Demo'
 import Hub from './pages/Hub'
+import PartnerPortal from './pages/PartnerPortal'
 import Replay from './pages/Replay'
 import TeamDashboard from './pages/TeamDashboard'
 
@@ -25,6 +26,7 @@ type Route =
   | { page: 'team'; team: string }
   | { page: 'simulator' }
   | { page: 'demo' }
+  | { page: 'partner'; key: string | null }
   | { page: 'notfound' }
 
 /** Each part of the system lives at its own URL (the backend serves index.html for every non-API path). */
@@ -34,6 +36,9 @@ function route(path: string): Route {
   if (p === '/guest') return { page: 'guest' }
   if (p === '/simulator') return { page: 'simulator' }
   if (p === '/demo') return { page: 'demo' }
+  if (p === '/partner') return { page: 'partner', key: null }
+  const pm = p.match(/^\/partner\/([a-z0-9-]+)$/)
+  if (pm) return { page: 'partner', key: pm[1] }
   const m = p.match(/^\/team\/([a-z_]+)$/)
   if (m) return { page: 'team', team: m[1] }
   return { page: 'notfound' }
@@ -45,6 +50,7 @@ const TITLES: Record<Route['page'], string> = {
   team: 'Team Workspace · Arbiot',
   simulator: 'World Simulator · Arbiot',
   demo: 'Demo · Arbiot',
+  partner: 'Partner portal · Arbiot',
   notfound: 'Not found · Arbiot',
 }
 
@@ -53,6 +59,27 @@ export default function App() {
   useEffect(() => {
     if (r.page !== 'team') document.title = TITLES[r.page]
   }, [r.page])
+
+  if (r.page === 'partner') {
+    return (
+      <div className="min-vh-100 d-flex flex-column">
+        <header className="ark-app-bar">
+          <div className="ark-app-bar__inner">
+            <div className="d-flex align-items-center gap-3">
+              <a href="/partner" className="text-decoration-none d-inline-flex align-items-center" aria-label="Arbiot partner portal">
+                <BrandLogo height={22} />
+              </a>
+              <span className="border-start ps-3 ark-t-mono-12uc arbio-subtle">Partner portal</span>
+            </div>
+            <ThemeToggle />
+          </div>
+        </header>
+        <main className="ark-editorial-shell flex-grow-1">
+          <PartnerPortal partnerKey={r.key} />
+        </main>
+      </div>
+    )
+  }
 
   if (r.page === 'guest') {
     return (

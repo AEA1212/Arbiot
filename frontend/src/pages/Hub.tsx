@@ -10,6 +10,8 @@ interface Situation {
   guests: { reservation_id: string; name: string; number: string }[]
 }
 
+interface PartnerRow { key: string; name: string; kind: string; city: string; members: string[]; open_jobs: number; new_jobs: number; late_jobs: number }
+
 interface OverviewStats {
   events_processed: number
   ai_messages: number
@@ -31,6 +33,7 @@ export default function Hub({ clock }: { clock?: ClockInfo }) {
   const [teams] = usePoll<Team[]>('/api/teams', 4000)
   const [sits] = usePoll<Situation[]>('/api/situations', 15000)
   const [overview] = usePoll<OverviewStats>('/api/overview', 4000)
+  const [partnerList] = usePoll<PartnerRow[]>('/api/partners', 8000)
 
   const totalOpen = overview?.open_cases ?? teams?.reduce((sum, t) => sum + t.open, 0) ?? 0
   const totalUrgent = teams?.reduce((sum, t) => sum + t.urgent, 0) ?? 0
@@ -207,6 +210,34 @@ export default function Hub({ clock }: { clock?: ClockInfo }) {
       </section>
 
       {/* Guest Chat Launchpad */}
+      <section className="ark-section-divider" aria-labelledby="hub-partners-heading">
+        <div className="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+          <div>
+            <span className="ark-section-eyebrow">External partners</span>
+            <h2 id="hub-partners-heading" className="ark-t-display-24 mb-0">Partner portal</h2>
+          </div>
+          <span className="small arbio-subtle">Cleaning companies and technicians see only their own jobs. Opens in a new tab.</span>
+        </div>
+        <div className="row g-3">
+          {partnerList?.map((p) => (
+            <div key={p.key} className="col-12 col-md-6 col-xl-4">
+              <a className="ark-card d-flex flex-column gap-2 p-4 h-100 text-decoration-none text-reset" href={`/partner/${p.key}`} target="_blank" rel="noopener">
+                <div className="d-flex justify-content-between align-items-start gap-2">
+                  <span className="ark-t-display-20">{p.name}</span>
+                  <span className="arbio-pill">{p.kind === 'cleaning' ? 'Cleaning' : 'Technician'}</span>
+                </div>
+                <span className="small arbio-subtle">{p.city}{p.members.length ? ` · ${p.members.join(', ')}` : ''}</span>
+                <div className="d-flex flex-wrap gap-2">
+                  <span className="arbio-pill">{p.open_jobs} open</span>
+                  {p.new_jobs > 0 && <span className="arbio-pill arbio-pill-high">{p.new_jobs} to accept</span>}
+                  {p.late_jobs > 0 && <span className="arbio-pill arbio-pill-urgent">{p.late_jobs} past planned time</span>}
+                </div>
+              </a>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <section className="ark-section-divider" aria-labelledby="hub-guests-heading">
         <div className="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
           <div className="d-flex flex-column gap-2">

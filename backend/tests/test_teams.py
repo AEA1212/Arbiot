@@ -89,3 +89,16 @@ def test_finance_sheet_is_finops_only_and_adds_up(s):
         assert x["outstanding"] >= 0 and x["total"] >= x["commission"]
     with pytest.raises(HTTPException):
         team_tools.team_finance("guest_comm_de_at", s)
+
+
+def test_data_tables_flag_unsettled_rows(s):
+    from app.rules import engine as rules_engine
+    rules_engine.run_all(s)
+    res = team_tools.team_data("finops", "reservations", s)
+    assert len(res["status"]) == len(res["rows"])
+    daniel = res["rows"].index(next(r for r in res["rows"] if r[0] == "rsv-198d6c3f0eda"))
+    assert res["status"][daniel] == "awaiting"                       # arrives tonight, not charged yet
+    assert set(res["legend"]) <= set(team_tools.UNSETTLED)
+    locks = team_tools.team_data("property_management_de", "locks", s)
+    i = next(k for k, r in enumerate(locks["rows"]) if r[0] == "Lindenhof 11")
+    assert locks["status"][i] == "low"                               # 9% battery

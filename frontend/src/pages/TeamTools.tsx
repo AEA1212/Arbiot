@@ -359,12 +359,16 @@ interface TableData {
   columns: string[]
   rows: (string | number | null)[][]
   note?: string
+  /** per row: kind of unsettled item, or null when settled */
+  status?: (string | null)[]
+  legend?: Record<string, string>
 }
 
 export function TeamData({ team }: { team: string }) {
   const [tables] = usePoll<TableInfo[]>(`/api/teams/${team}/data`, 60000)
   const [sel, setSel] = useState<string>()
   const [q, setQ] = useState('')
+  const [only, setOnly] = useState<string | null>(null) // show only one kind of unsettled row ('any' = all kinds)
   const captionId = useId()
   const key = sel ?? tables?.[0]?.key
   const [data] = usePoll<TableData>(key ? `/api/teams/${team}/data/${key}` : null, 5000)
@@ -372,9 +376,17 @@ export function TeamData({ team }: { team: string }) {
   useEffect(() => {
     setSel(undefined)
     setQ('')
+    setOnly(null)
   }, [team])
+  useEffect(() => { setOnly(null) }, [key])
 
-  const rows = (data?.rows ?? []).filter((r) => !q || r.join(' ').toLowerCase().includes(q.toLowerCase()))
+  const all = (data?.rows ?? []).map((r, i) => ({ r, st: data?.status?.[i] ?? null }))
+  const counts = all.reduce<Record<string, number>>((m, x) => { if (x.st) m[x.st] = (m[x.st] ?? 0) + 1; return m }, {})
+  const unsettledTotal = Object.values(counts).reduce((a, b) => a + b, 0)
+  const pairs = all.filter((x) =>
+    (!q || x.r.join(' ').toLowerCase().includes(q.toLowerCase())) &&
+    (only === null || (only === 'any' ? x.st !== null : x.st === only)))
+  const rows = pairs.map((x) => x.r)
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -418,6 +430,22 @@ export function TeamData({ team }: { team: string }) {
         </div>
       </div>
 
+      {data?.legend && Object.keys(data.legend).length > 0 && (
+        <div className="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Unsettled rows">
+          <button type="button" className={`arbio-us-chip us-any ${only === 'any' ? 'is-on' : ''}`} aria-pressed={only === 'any'}
+            onClick={() => setOnly(only === 'any' ? null : 'any')}>
+            <i className="bi bi-hourglass-split" aria-hidden="true" /> Unsettled <b className="arbio-tabular">{unsettledTotal}</b>
+          </button>
+          {Object.entries(data.legend).map(([k, label]) => (
+            <button key={k} type="button" className={`arbio-us-chip us-${k} ${only === k ? 'is-on' : ''}`} aria-pressed={only === k}
+              onClick={() => setOnly(only === k ? null : k)}>
+              <span className="arbio-us-swatch" aria-hidden="true" /> {label} <b className="arbio-tabular">{counts[k] ?? 0}</b>
+            </button>
+          ))}
+          {only && <button type="button" className="btn ark-btn ark-btn-sm ark-btn-outline" onClick={() => setOnly(null)}>Show all rows</button>}
+        </div>
+      )}
+
       {/* Container-query responsive table with keyboard-scrollable region & sticky headers */}
       <div tabIndex={0} role="region" aria-labelledby={captionId} className="arbio-table-wrap">
         <table className="arbio-table">
@@ -435,13 +463,18 @@ export function TeamData({ team }: { team: string }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={i}>
+            {pairs.map(({ r, st }, i) => (
+              <tr key={i} className={st ? `arbio-us-row us-${st}` : undefined}>
                 {r.map((cell, j) => {
                   const text = cell === null || cell === undefined ? '–' : String(cell)
                   if (j === 0) {
                     return (
                       <th key={j} scope="row">
+                        {st && (
+                          <span className="arbio-us-tag" title={data?.legend?.[st] ?? st}>
+                            <span className="visually-hidden">{data?.legend?.[st] ?? st}: </span>
+                          </span>
+                        )}
                         {text}
                       </th>
                     )

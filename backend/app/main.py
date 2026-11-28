@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
-from .api import guest, ops, replay, team_tools
+from .api import guest, ops, partner, replay, team_tools
 from .db import create_all, engine
 from .events import background_loop
 from .models import ClockState
@@ -23,6 +23,7 @@ def _schema_current(s: Session) -> bool:
     from sqlalchemy import text
     try:
         s.exec(text("SELECT owner_teams FROM knowledge LIMIT 1"))
+        s.exec(text("SELECT partner_status FROM job LIMIT 1"))
         return True
     except Exception:
         s.rollback()
@@ -37,7 +38,9 @@ async def lifespan(_app: FastAPI):
             from .seed import seed
             seed()
         from . import settings as cfg
+        from .partners import seed_credentials
         cfg.seed_defaults(s)  # adds settings to databases created before settings existed
+        seed_credentials(s)   # partner portal accounts (prototype passwords)
         s.commit()
     stop = threading.Event()
     t = threading.Thread(target=background_loop, args=(stop,), daemon=True)
@@ -67,6 +70,7 @@ app.include_router(guest.router)
 app.include_router(ops.router)
 app.include_router(replay.router)
 app.include_router(team_tools.router)
+app.include_router(partner.router)
 
 
 @app.get("/{path:path}", include_in_schema=False)

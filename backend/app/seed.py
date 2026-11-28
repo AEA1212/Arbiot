@@ -39,6 +39,8 @@ def seed(bootstrap: str | None = None) -> dict:
         _reservations_and_messages(s)
         _people(s)
         _jobs(s)
+        from .partners import seed_credentials
+        seed_credentials(s)
         _locks(s)
         _emails_and_knowledge(s)
         situations = _situation_events(s)
@@ -120,11 +122,17 @@ def _people(s: Session):
 
 
 def _jobs(s: Session):
+    from .partners import company_of
+    s.flush()  # people are needed to map assignees to partner companies
     for j in _load("cleaning_and_repairs.json"):
+        assignees = j.get("assignees") or []
+        key = next((k for a in assignees if (k := company_of(s, a))), None)
         s.add(Job(id=j["jobId"], unit_id=j["unitResourceId"], reservation_id=j.get("reservationResourceId"),
                   name=j["name"], department=j["department"], status=j["status"],
                   scheduled_at=combine(j["scheduledDate"], j.get("scheduledTime"), "10:00") if j.get("scheduledDate") else None,
-                  finished_at=parse_dt(j.get("finishedAt")), assignees=j.get("assignees") or [], notes=j.get("notes")))
+                  finished_at=parse_dt(j.get("finishedAt")), assignees=assignees, notes=j.get("notes"),
+                  partner_key=key, partner_status="done" if j["status"] == "finished" else ("accepted" if key else "new"),
+                  done_by=assignees[0] if j["status"] == "finished" and assignees else None))
 
 
 def _locks(s: Session):

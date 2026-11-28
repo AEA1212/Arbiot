@@ -9,7 +9,7 @@ from .. import cases as ce
 from .. import clock, routing
 from ..db import get_session
 from ..events import ENGINE_LOCK
-from ..models import (Approval, Case, CaseLog, Event, Knowledge, KnowledgeSuggestion, Message, Node, Notification,
+from ..models import (Approval, Case, CaseLog, Event, Job, Knowledge, KnowledgeSuggestion, Message, Node, Notification,
                       Reservation, Task)
 from ..services import approvals as approval_svc
 from ..services.messaging import mark_guest_informed, send_guest_message
@@ -125,13 +125,60 @@ def case_detail(case_id: int, s: Session = Depends(get_session)):
         "reservation": ({"id": r.resource_id, "guest": r.guest_name, "language": r.language, "channel": r.channel,
                          "arrival": human(r.arrival), "departure": human(r.departure), "state": r.state,
                          "guests": (r.doc.get("guest") or {}).get("composition")} if r else None),
-        "tasks": [{"id": t.id, "team": t.team, "assignee": t.assignee, "description": t.description, "status": t.status,
-                   "due": human(t.due_at), "overdue": bool(t.due_at and t.due_at < now and t.status != "done")}
-                  for t in ce.tasks_of(s, case_id)],
+        "tasks": [_task_row(s, t, now) for t in ce.tasks_of(s, case_id)],
         "log": [{"at": human(e.at), "actor": e.actor, "kind": e.kind, "text": e.text, "data": e.data} for e in logs],
         "approvals": [_approval_row(s, a) for a in approvals],
         "messages": msgs,
     }
+
+
+def _task_row(s: Session, t: Task, now) -> dict:
+    row = {"id": t.id, "team": t.team, "assignee": t.assignee, "description": t.description, "status": t.status,
+           "due": human(t.due_at), "overdue": bool(t.due_at and t.due_at < now and t.status != "done"), "job": None}
+    job = s.get(Job, t.job_id) if t.job_id else None
+    if job is not None:
+        from .. import partners
+        reg = partners.registry(s)
+        sug = None if job.partner_key else partners.suggest(s, job)
+        row["job"] = {"id": job.id, "partner_key": job.partner_key,
+                      "partner": reg[job.partner_key]["name"] if job.partner_key in reg else None,
+                      "partner_status": job.partner_status, "done_by": job.done_by, "done_note": job.done_note,
+                      "suggested_key": sug, "suggested": reg[sug]["name"] if sug in reg else None,
+                      "choices": [{"key": k, "name": p["name"]} for k, p in reg.items()
+                                  if p["city"] == partners.job_city(s, job)
+                                  and (p["kind"] == "cleaning") == (job.department == "housekeeping")]}
+    return row
+
+
+class AssignIn(ActorIn):
+    partner_key: str
+
+
+@router.post("/jobs/{job_id}/assign")
+def job_assign(job_id: int, body: AssignIn, s: Session = Depends(get_session)):
+    from .. import partners
+    job = s.get(Job, job_id)
+    if job is None or body.partner_key not in partners.registry(s):
+        raise HTTPException(400, "Unknown job or partner")
+    partners.assign(s, job, body.partner_key, body.actor)
+    for t in s.exec(select(Task).where(Task.job_id == job.id)).all():
+        t.assignee = partners.registry(s)[body.partner_key]["name"]
+        s.add(t)
+    s.commit()
+    return {"ok": True}
+
+
+@router.get("/partners")
+def partners_list(s: Session = Depends(get_session)):
+    from .. import partners
+    now = clock.now(s)
+    out = []
+    for key, p in partners.registry(s).items():
+        jobs = s.exec(select(Job).where(Job.partner_key == key, Job.status != "finished")).all()
+        out.append({k: p[k] for k in ("key", "name", "kind", "city", "availability", "members")} |
+                   {"open_jobs": len(jobs), "new_jobs": sum(j.partner_status == "new" for j in jobs),
+                    "late_jobs": sum(1 for j in jobs if j.scheduled_at and j.scheduled_at < now)})
+    return sorted(out, key=lambda x: (x["kind"], x["city"] or "", x["name"]))
 
 
 def _approval_row(s: Session, a: Approval) -> dict:
@@ -226,6 +273,14 @@ def task_status(task_id: int, body: StatusIn, s: Session = Depends(get_session))
     t.status = body.status
     s.add(t)
     ce.log(s, t.case_id, body.actor, "status", f"Task '{t.description[:80]}' → {body.status}")
+    # keep the cleaning & repair plan in sync with the case task
+    job = s.get(Job, t.job_id) if t.job_id else None
+    if job is not None:
+        from .. import partners
+        if body.status == "done" and job.status != "finished":
+            partners.finish_job(s, job, body.actor, "marked done by staff", notify_team=False)
+        elif body.status != "done" and job.status == "finished":
+            partners.reopen_job(s, job, body.actor)
     s.commit()
     return {"ok": True}
 

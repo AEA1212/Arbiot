@@ -118,6 +118,13 @@ def add_task(s: Session, case_id: int, team: str, description: str, *, due_at: d
         s.flush()
         t.job_id = job.id
         s.add(t)
+        # routine cleaning goes straight to the city's cleaning company; a repair waits for Property Management
+        # to confirm the suggested technician
+        from . import partners
+        if team == "cleaning_partner" and (key := partners.suggest(s, job)):
+            partners.assign(s, job, key, "system")
+            t.assignee = partners.registry(s)[key]["name"]
+            s.add(t)
     log(s, case_id, actor, "tool", f"Task for {team}: {description} (due {human(due_at)})", {"task_id": t.id})
     if team in routing.TEAMS and (not c or team != c.assigned_team):
         notify(s, team, f"New task on case #{case_id}: {description}", person=assignee, case_id=case_id)

@@ -1762,3 +1762,44 @@ dialog::backdrop {
 .arbio-fin-key.is-overdue { background-color: var(--ark-urgent-soft); }
 .arbio-fin-key.is-cancelled { background-color: var(--ark-background-secondary); }
 .arbio-fin-select { min-width: 150px; padding-right: 2.25rem !important; }
+
+/* ---------- unsettled rows in the Data tab: one look per kind */
+.us-overdue     { --us: var(--ark-urgent); --us-bg: var(--ark-urgent-soft); }
+.us-failed      { --us: var(--ark-urgent); --us-bg: var(--ark-urgent-soft); }
+.us-awaiting    { --us: var(--ark-medium); --us-bg: var(--ark-medium-soft); }
+.us-pending     { --us: var(--ark-high);   --us-bg: var(--ark-high-soft); }
+.us-partial     { --us: var(--ark-high);   --us-bg: var(--ark-high-soft); }
+.us-waiting_ok  { --us: var(--ark-brand-border); --us-bg: var(--ark-brand-soft); }
+.us-not_paid_out{ --us: var(--ark-medium); --us-bg: var(--ark-medium-soft); }
+.us-late        { --us: var(--ark-high);   --us-bg: var(--ark-high-soft); }
+.us-low         { --us: var(--ark-high);   --us-bg: var(--ark-high-soft); }
+.us-broken      { --us: var(--ark-high);   --us-bg: var(--ark-high-soft); }
+.us-any         { --us: var(--ark-text-default); --us-bg: var(--ark-background-secondary); }
+/* solid tint for money not yet in; stripes where something went wrong or is overdue; dotted edge where a person must act */
+.arbio-us-row > th, .arbio-us-row > td { background-color: color-mix(in oklab, var(--us-bg) 85%, transparent) !important; }
+.arbio-us-row > th { box-shadow: inset 4px 0 0 var(--us); }
+.arbio-us-row.us-overdue > th, .arbio-us-row.us-overdue > td,
+.arbio-us-row.us-failed > th, .arbio-us-row.us-failed > td {
+  background-image: repeating-linear-gradient(135deg, transparent 0 8px, color-mix(in oklab, var(--us) 10%, transparent) 8px 16px);
+}
+.arbio-us-row.us-waiting_ok > th { box-shadow: inset 4px 0 0 var(--us), inset 0 0 0 1px var(--us); }
+.arbio-us-row.us-partial > th, .arbio-us-row.us-partial > td {
+  background-image: linear-gradient(90deg, color-mix(in oklab, var(--us) 14%, transparent) 50%, transparent 50%);
+}
+.arbio-us-tag { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background-color: var(--us); margin-right: 0.45rem; vertical-align: 1px; }
+.arbio-us-chip {
+  display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.22rem 0.7rem; border-radius: 9999px; cursor: pointer;
+  border: 1px solid color-mix(in oklab, var(--us) 40%, transparent); background-color: var(--us-bg); color: var(--ark-text-default);
+  font-size: 0.78rem;
+}
+.arbio-us-chip b { font-weight: 600; }
+.arbio-us-chip.is-on { box-shadow: 0 0 0 2px var(--us); }
+.arbio-us-chip:focus-visible { outline: 2px solid var(--ark-text-default); outline-offset: 2px; }
+.arbio-us-swatch { width: 10px; height: 10px; border-radius: 50%; background-color: var(--us); display: inline-block; }
+
+/* ---------- partner portal and partner lines in cases */
+.arbio-pjob.is-late { border-color: var(--ark-urgent); }
+.arbio-pjob.is-done { opacity: 0.75; }
+.arbio-pjob-guard { padding: 0.45rem 0.65rem; border-radius: 8px; background-color: var(--ark-high-soft); color: var(--ark-high); }
+.arbio-partner-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.35rem; font-size: 0.8rem; }
+.arbio-partner-line .arbio-fin-select { min-width: 190px; }

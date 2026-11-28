@@ -61,3 +61,18 @@ Environment switches:
 ```bash
 cd backend && ../.venv/bin/python -m pytest -q tests     # runs offline (LLM disabled)
 ```
+
+## Partner portal logins (prototype)
+
+Partners log in at `/partner/<company>` with a password. Only a salted hash is stored on the server. For the prototype, each
+account's password is also shown on the login page (endpoint `/api/partner/prototype-passwords/…`: remove before real use).
+After 5 wrong passwords an account waits a minute.
+
+| Company (`/partner/…`) | Company account (dispatch) | Named accounts |
+|---|---|---|
+| `cleancrew-berlin` | `cleancrew-2026` | Olena Shevchenko `olena-2026` · Ana Popescu `ana-2026` |
+| `sauber-co-wien` | `sauber-2026` | Mirela Kovač `mirela-2026` · Dario Lukić `dario-2026` |
+| `haustechnik-kowalczyk` | `haustechnik-2026` | – |
+| `elektroblitz-berlin` | `elektroblitz-2026` | – |
+| `installateur-wagner` | `installateur-2026` | – |
+| `schadlingsfrei-wien` | `schadlingsfrei-2026` | – |

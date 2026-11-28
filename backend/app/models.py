@@ -79,6 +79,31 @@ class Job(SQLModel, table=True):
     assignees: list = JsonField([])
     notes: Optional[str] = None
     case_id: Optional[int] = None
+    # partner side: new → accepted → on_the_way → done (or problem); set from the partner portal or by staff
+    partner_key: Optional[str] = Field(default=None, index=True)
+    partner_status: str = "new"
+    accepted_at: Optional[NaiveDatetime] = None
+    done_by: Optional[str] = None
+    done_note: Optional[str] = None
+    checklist: dict = JsonField({})
+
+
+class PartnerCredential(SQLModel, table=True):
+    """Password login for a partner account (company dispatch or a named cleaner). Only a salted hash is stored."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    partner_key: str = Field(index=True)
+    member: Optional[str] = None
+    salt: str
+    password_hash: str
+    demo_password: Optional[str] = None  # prototype only: shown on the login page so the demo can log in
+
+
+class PartnerSession(SQLModel, table=True):
+    token: str = Field(primary_key=True)
+    partner_key: str
+    member: Optional[str] = None  # a named cleaner inside the company, or None for the company account
+    created_at: NaiveDatetime
 
 
 class LockDevice(SQLModel, table=True):

@@ -1,9 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, MouseEvent as RMouseEvent, SyntheticEvent } from 'react'
 import { api, getActor, setActorName, TEAM_SHORT, usePoll } from '../api'
 import { useToast } from '../components/ToastContext'
 import { playAlert, unlockAudio, useSoundSetting } from '../lib/sound'
 import { TeamData, TeamFinance, TeamKnowledge, TeamOccupancy, TeamRules, TeamSchedule } from './TeamTools'
+
+interface PartnerJob {
+  id: number; partner_key: string | null; partner: string | null; partner_status: string
+  done_by: string | null; done_note: string | null; suggested_key: string | null; suggested: string | null
+  choices: { key: string; name: string }[]
+}
+
+const PARTNER_STATUS: Record<string, string> = {
+  new: 'not accepted yet', accepted: 'accepted', on_the_way: 'on the way', done: 'done', problem: 'reported a problem',
+}
 
 interface TeamNotification {
   id: number
@@ -97,7 +107,10 @@ interface Detail {
     state: string
     guests?: { children?: number }
   } | null
-  tasks: { id: number; team: string; assignee: string | null; description: string; status: string; due: string; overdue: boolean }[]
+  tasks: {
+    id: number; team: string; assignee: string | null; description: string; status: string; due: string; overdue: boolean
+    job: PartnerJob | null
+  }[]
   log: LogEntry[]
   approvals: Approval[]
   messages: { at: string; incoming: boolean; from: string; text: string }[]
@@ -809,6 +822,7 @@ function CaseDetail({ id, actor, onChanged }: { id: number; actor: string; onCha
                     <span style={{ color: 'var(--ark-urgent)', fontWeight: 500 }}> · overdue</span>
                   )}
                 </div>
+                {t.job && <PartnerLine job={t.job} actor={actor} onDone={() => reload()} />}
               </div>
             </label>
           ))}
@@ -1071,6 +1085,44 @@ function ApprovalCard({ a, actor, onDone }: { a: Approval; actor: string; onDone
           </span>
         )}
       </div>
+    </div>
+  )
+}
+
+
+/** Partner job behind a case task: who does it, what they reported, and assigning a partner (with a suggestion). */
+function PartnerLine({ job, actor, onDone }: { job: PartnerJob; actor: string; onDone: () => void }) {
+  const [pick, setPick] = useState<string>(job.suggested_key ?? job.choices[0]?.key ?? '')
+  const [busy, setBusy] = useState(false)
+  async function assign(e: RMouseEvent) {
+    e.preventDefault()
+    if (!pick) return
+    setBusy(true)
+    try { await api(`/api/jobs/${job.id}/assign`, { body: { partner_key: pick, actor } }); onDone() } finally { setBusy(false) }
+  }
+  const stop = (e: SyntheticEvent) => e.preventDefault()
+  if (job.partner) {
+    const st = job.partner_status
+    return (
+      <div className="arbio-partner-line">
+        <i className="bi bi-person-gear" aria-hidden="true" />
+        <span>{job.partner}</span>
+        <span className={`arbio-pill ${st === 'done' ? 'arbio-pill-ok' : st === 'problem' ? 'arbio-pill-urgent' : st === 'new' ? 'arbio-pill-high' : 'arbio-pill-medium'}`}>
+          {PARTNER_STATUS[st] ?? st}
+        </span>
+        {job.done_note && <span className="arbio-subtle">“{job.done_note}”</span>}
+      </div>
+    )
+  }
+  return (
+    <div className="arbio-partner-line" onClick={stop}>
+      <i className="bi bi-person-gear" aria-hidden="true" />
+      <span className="arbio-subtle">No partner yet</span>
+      <select className="form-select form-select-sm w-auto arbio-fin-select" aria-label="Choose partner" value={pick}
+        onChange={(e) => setPick(e.target.value)} onClick={stop}>
+        {job.choices.map((c) => <option key={c.key} value={c.key}>{c.name}{c.key === job.suggested_key ? ' (suggested)' : ''}</option>)}
+      </select>
+      <button type="button" className="btn ark-btn ark-btn-sm ark-btn-primary" disabled={busy || !pick} onClick={assign}>Assign</button>
     </div>
   )
 }
