@@ -1,0 +1,65 @@
+"""Team-owned knowledge, data access and rule settings."""
+import pytest
+from fastapi import HTTPException
+from sqlmodel import select
+
+from app import settings as cfg
+from app.api import team_tools
+from app.models import Case, Knowledge
+from app.rules import engine as rules
+
+
+def test_knowledge_belongs_to_city_pm_and_guest_comm(s):
+    k = s.exec(select(Knowledge).where(Knowledge.title == "Studio 11: door and keypad")).first()
+    assert set(k.owner_teams) == {"property_management_de", "guest_comm_de_at"}
+    v = s.exec(select(Knowledge).where(Knowledge.title == "Hofgarten: smoke detectors")).first()
+    assert "property_management_at" in v.owner_teams and "property_management_de" not in v.owner_teams
+
+
+def test_team_knowledge_view_is_scoped(s):
+    de = {e["title"] for e in team_tools.team_knowledge("property_management_de", s)["entries"]}
+    at = {e["title"] for e in team_tools.team_knowledge("property_management_at", s)["entries"]}
+    assert "Studio 11: door and keypad" in de and "Studio 11: door and keypad" not in at
+    assert "1937" not in str(team_tools.team_knowledge("property_management_de", s))   # codes stay in the vault
+
+
+def test_rule_setting_changes_backend_behaviour(s):
+    team_tools.setting_update("lock_battery.warn_pct", team_tools.SettingIn(team="property_management_de", value=5), s)
+    rules.run_all(s)
+    assert not any("battery" in c.title.lower() for c in s.exec(select(Case)).all())   # 9% is no longer "low"
+    cfg.update(s, "lock_battery.warn_pct", 20, "test")
+    rules.run_all(s)
+    assert any("battery" in c.title.lower() for c in s.exec(select(Case)).all())
+
+
+def test_rule_owned_by_other_team_is_read_only(s):
+    with pytest.raises(HTTPException) as e:
+        team_tools.setting_update("double_booking.enabled", team_tools.SettingIn(team="finops", value=False), s)
+    assert e.value.status_code == 403
+
+
+def test_data_access_per_team(s):
+    assert {t["key"] for t in team_tools.team_data_tables("finops")} == {"reservations", "money", "events"}
+    with pytest.raises(HTTPException):
+        team_tools.team_data("finops", "locks", s)
+    locks = team_tools.team_data("property_management_at", "locks", s)
+    assert all("Lindenhof" not in r[0] for r in locks["rows"])      # Vienna team sees Vienna locks only
+
+
+def test_sla_setting_applies_to_routing(s):
+    from app import routing
+    cfg.update(s, "sla.high_minutes", 60, "test")
+    assert routing.SLA["high"].total_seconds() == 3600
+    cfg.update(s, "sla.high_minutes", 120, "test")
+
+
+def test_schedule_shows_shifts_and_team_items(s):
+    from app.rules import engine as rules_engine
+    rules_engine.run_all(s)
+    sat = team_tools.team_schedule("property_management_de", "2026-11-28", 3, s)["days"][0]
+    assert any(sh["person"] == "Sophie Wendt" and sh["kind"] == "oncall" for sh in sat["shifts"])
+    kinds = {i["kind"] for i in sat["items"]}
+    assert {"arrival", "cleaning", "task"} <= kinds                    # Daniel arrives, departure cleans, battery task
+    assert all("Hofgarten" not in i["detail"] for i in sat["items"])   # Berlin team: Berlin flats only
+    gc = team_tools.team_schedule("guest_comm_de_at", "2026-11-28", 1, s)["days"][0]
+    assert [sh["person"] for sh in gc["shifts"]][:3] == ["Marek Nowak", "Lena Hartmann", "Tomás Ribeiro"]
