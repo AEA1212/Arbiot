@@ -1,71 +1,271 @@
 import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
 import { api, usePoll } from '../api'
 
-interface Me { first_name: string; unit: string; city: string; arrival: string; departure: string }
-interface Msg { id: number; at: string; incoming: boolean; from: string; text: string }
-interface Sms { to: string; text: string; at: string; used: boolean; reservation_id: string }
-
-// one login per tab and per booking link (/guest?r=<number>), so several guests can be open side by side
-const TOKEN_KEY = 'arbio.guestToken.' + (new URLSearchParams(window.location.search).get('r') ?? '')
-function loadToken(): string | null {
-  try { return sessionStorage.getItem(TOKEN_KEY) } catch { return null }
+interface Me {
+  first_name: string
+  unit: string
+  city: string
+  arrival: string
+  departure: string
 }
+interface Msg {
+  id: number
+  at: string
+  incoming: boolean
+  from: string
+  text: string
+}
+interface Sms {
+  to: string
+  text: string
+  at: string
+  used: boolean
+  reservation_id: string
+}
+
+interface OtpCredentialResult {
+  code?: string
+}
+
+// One login per tab and per booking link (/guest?r=<number>), so several guests can be open side by side
+const TOKEN_KEY = 'arbio.guestToken.' + (new URLSearchParams(window.location.search).get('r') ?? '')
+
+function loadToken(): string | null {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
 function saveToken(t: string | null) {
-  try { if (t) sessionStorage.setItem(TOKEN_KEY, t); else sessionStorage.removeItem(TOKEN_KEY) } catch { /* blocked */ }
+  try {
+    if (t) sessionStorage.setItem(TOKEN_KEY, t)
+    else sessionStorage.removeItem(TOKEN_KEY)
+  } catch {
+    /* storage blocked */
+  }
 }
 
 export default function GuestChat() {
   const [token, setToken] = useState<string | null>(loadToken)
-  return token
-    ? <ChatView token={token} onLogout={() => { saveToken(null); setToken(null) }} />
-    : <Login onToken={(t) => { saveToken(t); setToken(t) }} />
+  return token ? (
+    <ChatView
+      token={token}
+      onLogout={() => {
+        saveToken(null)
+        setToken(null)
+      }}
+    />
+  ) : (
+    <Login
+      onToken={(t) => {
+        saveToken(t)
+        setToken(t)
+      }}
+    />
+  )
 }
 
 function Login({ onToken }: { onToken: (t: string) => void }) {
   const [number, setNumber] = useState(() => new URLSearchParams(window.location.search).get('r') ?? '')
   const [code, setCode] = useState('')
   const [sentTo, setSentTo] = useState<string>()
+  const [sendingCode, setSendingCode] = useState(false)
+  const [verifying, setVerifying] = useState(false)
   const [error, setError] = useState<string>()
   const [sms] = usePoll<Sms[]>(sentTo ? '/api/dev/sms' : null, 1500)
+  const otpFormRef = useRef<HTMLFormElement>(null)
+  const otpInputRef = useRef<HTMLInputElement>(null)
+  const otpAbortRef = useRef<AbortController | null>(null)
 
-  async function sendCode(n = number) {
+  useEffect(() => {
+    if (sentTo) otpInputRef.current?.focus()
+  }, [sentTo])
+
+  function stopWebOtp() {
+    if (otpAbortRef.current) {
+      otpAbortRef.current.abort()
+      otpAbortRef.current = null
+    }
+  }
+
+  // Feature-detected WebOTP API lifecycle tied to the active OTP verification step
+  useEffect(() => {
+    if (!sentTo || !('OTPCredential' in window) || !navigator.credentials) return
+    stopWebOtp()
+    const ac = new AbortController()
+    otpAbortRef.current = ac
+
+    const creds = navigator.credentials as CredentialsContainer & {
+      get(options: { otp: { transport: string[] }; signal: AbortSignal }): Promise<OtpCredentialResult | null>
+    }
+
+    creds
+      .get({ otp: { transport: ['sms'] }, signal: ac.signal })
+      .then((otp) => {
+        if (otp?.code) {
+          setCode(otp.code)
+          window.requestAnimationFrame(() => otpFormRef.current?.requestSubmit())
+        }
+      })
+      .catch((err: unknown) => {
+        if (err instanceof Error && err.name === 'AbortError') return
+      })
+
+    return () => {
+      ac.abort()
+      if (otpAbortRef.current === ac) otpAbortRef.current = null
+    }
+  }, [sentTo])
+
+  async function sendCode(e?: FormEvent) {
+    e?.preventDefault()
+    if (!number.trim()) return
+    stopWebOtp()
+    setSendingCode(true)
     setError(undefined)
     try {
-      const r = await api<{ sent_to: string }>('/api/guest/login', { body: { reservation_number: n } })
+      const r = await api<{ sent_to: string }>('/api/guest/login', { body: { reservation_number: number.trim() } })
       setSentTo(r.sent_to)
-    } catch (e) { setError((e as Error).message) }
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setSendingCode(false)
+    }
   }
-  async function verify() {
+
+  async function verify(e: FormEvent) {
+    e.preventDefault()
+    // MANDATORY: Abort any in-flight WebOTP request on manual/autofill submit
+    stopWebOtp()
+    if (code.trim().length < 6) return
+    setVerifying(true)
     setError(undefined)
     try {
-      const r = await api<{ token: string }>('/api/guest/verify', { body: { reservation_number: number, code } })
+      const r = await api<{ token: string }>('/api/guest/verify', {
+        body: { reservation_number: number.trim(), code: code.trim() },
+      })
       onToken(r.token)
-    } catch (e) { setError((e as Error).message) }
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setVerifying(false)
+    }
   }
+
   const latest = sms?.find((m) => !m.used)
 
   return (
-    <div className="login-wrap">
-      <section className="panel">
-        <div className="panel-h"><h2>Help with your stay</h2></div>
-        <div className="panel-b stack">
-          <label className="small muted" htmlFor="resno">Reservation number (from your booking confirmation)</label>
-          <input id="resno" value={number} onChange={(e) => setNumber(e.target.value)} placeholder="e.g. 5173388875" />
-          <button className="btn primary" disabled={!number} onClick={() => sendCode()}>Send me an SMS code</button>
+    <div className="d-flex flex-column gap-4 py-3 py-md-4 mx-auto" style={{ maxWidth: 560 }}>
+      <header className="d-flex flex-column gap-3">
+        <div>
+          <span className="ark-eyebrow">Your Stay</span>
+        </div>
+        <h1 className="ark-t-hero mb-0">Help with your stay</h1>
+        <p className="arbio-subtle mb-0">
+          Sign in with your reservation number and a one-time SMS verification code to reach your local Arbio concierge.
+        </p>
+      </header>
+
+      <section className="ark-card">
+        <div className="ark-card__body p-4 p-md-5 d-flex flex-column gap-4">
+          <form onSubmit={sendCode} className="d-flex flex-column gap-3">
+            <div className="d-flex flex-column gap-1">
+              <label className="ark-t-mono-11uc arbio-subtle" htmlFor="resno">
+                Reservation number
+              </label>
+              <p id="resno-hint" className="small arbio-subtle mb-1">
+                Found on your Airbnb, Booking.com, Expedia, or direct confirmation.
+              </p>
+              <input
+                id="resno"
+                name="reservation_number"
+                type="text"
+                className="form-control"
+                aria-describedby="resno-hint"
+                value={number}
+                onChange={(e) => setNumber(e.target.value)}
+                placeholder="e.g. 5173388875"
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="btn ark-btn ark-btn-pill ark-btn-primary w-100"
+              disabled={!number.trim() || sendingCode}
+            >
+              {sendingCode ? 'Sending code…' : sentTo ? 'Resend SMS code' : 'Send me an SMS code'}
+            </button>
+          </form>
+
           {sentTo && (
-            <>
-              <div className="small">We sent a 6-digit code to <b>{sentTo}</b>.</div>
-              <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" inputMode="numeric" />
-              <button className="btn primary" disabled={code.length < 6} onClick={verify}>Log in</button>
+            <form ref={otpFormRef} onSubmit={verify} className="pt-4 border-top d-flex flex-column gap-3">
+              <div className="d-flex flex-column gap-1">
+                <label className="ark-t-mono-11uc arbio-subtle" htmlFor="otp-input">
+                  Verification code
+                </label>
+                {/* Placed above the input so autofill bars and mobile keyboards never obscure it */}
+                <p id="otp-format-hint" className="small arbio-subtle mb-1">
+                  Enter the 6-digit code sent to{' '}
+                  <span style={{ color: 'var(--ark-text-default)', fontWeight: 500 }}>{sentTo}</span>.
+                </p>
+                <input
+                  ref={otpInputRef}
+                  id="otp-input"
+                  name="otp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  aria-describedby="otp-format-hint"
+                  className="form-control arbio-otp-input"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="000000"
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn ark-btn ark-btn-pill ark-btn-brand w-100"
+                disabled={code.length < 6 || verifying}
+              >
+                {verifying ? 'Verifying…' : 'Open stay chat'}
+              </button>
+
               {latest && (
-                <div className="panel-b small" style={{ background: 'var(--panel-2)', borderRadius: 8 }}>
-                  📱 Demo SMS outbox: “{latest.text}”{' '}
-                  <button className="btn sm" onClick={() => setCode(latest.text.slice(-6))}>use</button>
+                <div className="ark-inset d-flex flex-wrap align-items-center justify-content-between gap-3">
+                  <div className="small">
+                    <div className="ark-t-mono-11uc arbio-subtle mb-1">
+                      <i className="bi bi-phone me-1" aria-hidden="true" /> Demo SMS outbox
+                    </div>
+                    <div>“{latest.text}”</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn ark-btn ark-btn-sm ark-btn-outline"
+                    onClick={() => setCode(latest.text.slice(-6))}
+                  >
+                    Fill code
+                  </button>
                 </div>
               )}
-            </>
+            </form>
           )}
-          {error && <div className="error small">{error}</div>}
+
+          {error && (
+            <div role="alert" className="ark-alert-error">
+              <span className="d-inline-flex align-items-center gap-2">
+                <i className="bi bi-exclamation-octagon-fill" aria-hidden="true" />
+                <span>{error}</span>
+              </span>
+            </div>
+          )}
         </div>
       </section>
     </div>
@@ -80,55 +280,144 @@ function ChatView({ token, onLogout }: { token: string; onLogout: () => void }) 
   const [error, setError] = useState<string>()
   const end = useRef<HTMLDivElement>(null)
 
-  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs?.length, sending])
-  useEffect(() => { if (meErr && meErr.includes('log in')) onLogout() }, [meErr, onLogout])
+  useEffect(() => {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    end.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' })
+  }, [msgs?.length, sending])
 
-  async function send() {
+  useEffect(() => {
+    if (meErr && meErr.includes('log in')) onLogout()
+  }, [meErr, onLogout])
+
+  async function send(e?: FormEvent) {
+    e?.preventDefault()
     const t = text.trim()
-    if (!t) return
+    if (!t || sending) return
     setSending(true)
     setError(undefined)
     setText('')
-    try { await api('/api/guest/chat', { body: { text: t }, token }) } catch (e) { setError((e as Error).message); setText(t) } finally {
+    try {
+      await api('/api/guest/chat', { body: { text: t }, token })
+    } catch (err) {
+      setError((err as Error).message)
+      setText(t)
+    } finally {
       setSending(false)
       reload()
     }
   }
 
   return (
-    <div className="chat-wrap">
-      <section className="panel">
-        <div className="panel-h"><h2>Your stay</h2></div>
-        <div className="panel-b stack">
-          {me ? (
-            <>
-              <div style={{ fontSize: 18, fontWeight: 600 }}>Hi {me.first_name} 👋</div>
-              <div>{me.unit}, {me.city}</div>
-              <div className="small muted">Check-in {me.arrival}<br />Check-out {me.departure}</div>
-            </>
-          ) : <div className="muted">Loading…</div>}
-          <hr />
-          <div className="small muted">Ask anything about your stay. Our assistant answers straight away and brings in our team when needed.</div>
-          <button className="btn" onClick={onLogout}>Switch guest</button>
+    <div className="d-flex flex-column gap-4 pt-2">
+      {/* Editorial Stay Header matching Arbio's official Your Trip screen */}
+      <header className="row g-3 align-items-end">
+        <div className="col-12 col-md-7">
+          <div className="mb-3">
+            <span className="ark-eyebrow">Your Stay</span>
+          </div>
+          <h1 className="ark-t-hero mb-0">{me ? `Hi ${me.first_name}` : 'Your Trip'}</h1>
         </div>
-      </section>
-      <section className="panel chat">
-        <div className="msgs">
+        <div className="col-12 col-md-5 d-flex flex-column align-items-md-end gap-2">
+          {me ? (
+            <div className="text-md-end">
+              <div className="ark-t-display-24">{me.unit}</div>
+              <div className="small arbio-subtle">{me.city}</div>
+            </div>
+          ) : (
+            <div className="small arbio-subtle">Loading stay details…</div>
+          )}
+          <button
+            type="button"
+            className="btn ark-btn ark-btn-sm ark-btn-pill ark-btn-outline"
+            onClick={onLogout}
+          >
+            <i className="bi bi-arrow-left-right" aria-hidden="true" /> Switch guest
+          </button>
+        </div>
+      </header>
+
+      {/* Official Divided Metadata Strip (CHECK-IN | CHECK-OUT | SUPPORT) */}
+      {me && (
+        <div className="ark-meta-strip" style={{ '--ark-meta-cols': 3 } as CSSProperties}>
+          <div className="ark-meta-cell">
+            <span className="ark-t-mono-11uc arbio-subtle">Check-in</span>
+            <span className="ark-t-display-24 arbio-tabular">{me.arrival}</span>
+            <span className="ark-t-mono-11uc arbio-subtle">Standard from 3pm</span>
+          </div>
+          <div className="ark-meta-cell">
+            <span className="ark-t-mono-11uc arbio-subtle">Check-out</span>
+            <span className="ark-t-display-24 arbio-tabular">{me.departure}</span>
+            <span className="ark-t-mono-11uc arbio-subtle">Standard until 11am</span>
+          </div>
+          <div className="ark-meta-cell">
+            <span className="ark-t-mono-11uc arbio-subtle">Concierge</span>
+            <span className="ark-t-display-24">24/7 Local Team</span>
+            <span className="ark-t-mono-11uc arbio-subtle">Instant AI + Berlin &amp; Vienna Ops</span>
+          </div>
+        </div>
+      )}
+
+      {/* Conversation Sanctuary */}
+      <section className="ark-card arbio-chat-shell" aria-label="Guest support conversation">
+        <div className="ark-card__head">
+          <span className="ark-section-eyebrow">Direct Concierge Chat</span>
+          <span className="small arbio-subtle">
+            Ask anything about your apartment, check-in, or stay.
+          </span>
+        </div>
+
+        <div className="arbio-chat-messages" aria-live="polite" aria-relevant="additions">
           {msgs?.map((m) => (
-            <div key={m.id} className={`msg ${m.incoming ? 'in' : 'out'}`}>
-              {m.text}
-              <div className="meta">{m.incoming ? 'You' : m.from} · {m.at}</div>
+            <div key={m.id} className={`arbio-bubble ${m.incoming ? 'arbio-bubble-guest-self' : 'arbio-bubble-reply'}`}>
+              <div>{m.text}</div>
+              <div className="arbio-bubble-meta arbio-tabular">
+                {m.incoming ? 'You' : m.from} · {m.at}
+              </div>
             </div>
           ))}
-          {sending && <div className="typing">Arbio is typing…</div>}
+          {sending && (
+            <div className="small arbio-subtle fst-italic d-inline-flex align-items-center gap-2">
+              <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+              <span>Arbio is typing…</span>
+            </div>
+          )}
           <div ref={end} />
         </div>
-        {error && <div className="error small" style={{ padding: '0 12px' }}>{error}</div>}
-        <div className="composer">
-          <textarea value={text} placeholder="Write a message…" onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
-          <button className="btn primary" disabled={sending || !text.trim()} onClick={send}>Send</button>
-        </div>
+
+        {error && (
+          <div role="alert" className="px-4 pb-3 small" style={{ color: 'var(--ark-urgent)' }}>
+            <i className="bi bi-exclamation-octagon-fill me-2" aria-hidden="true" />
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={send} className="p-3 p-md-4 border-top d-flex align-items-end gap-3" style={{ backgroundColor: 'var(--ark-background-secondary)' }}>
+          <label htmlFor="guest-chat-input" className="visually-hidden">
+            Write a message to Arbio
+          </label>
+          <textarea
+            id="guest-chat-input"
+            className="form-control arbio-autogrow"
+            value={text}
+            placeholder="Write a message… (Enter to send, Shift+Enter for new line)"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                // IME-safe enter-to-submit (handles Safari WebKit bug 165004 via keyCode 229)
+                if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+                e.currentTarget.form?.requestSubmit()
+              }
+            }}
+          />
+          <button
+            type="submit"
+            className="btn ark-btn ark-btn-pill ark-btn-brand flex-shrink-0"
+            disabled={sending || !text.trim()}
+          >
+            <i className="bi bi-send-fill" aria-hidden="true" /> Send
+          </button>
+        </form>
       </section>
     </div>
   )

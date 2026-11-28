@@ -8,7 +8,10 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; token?: string } = {}): Promise<T> {
+export async function api<T = unknown>(
+  path: string,
+  opts: { method?: string; body?: unknown; token?: string; signal?: AbortSignal } = {},
+): Promise<T> {
   // the server uses this to recognise a stale cached frontend and tell the browser to drop its cache
   const headers: Record<string, string> = { 'content-type': 'application/json', 'x-fixdesk-ui': '2' }
   if (opts.token) headers.authorization = `Bearer ${opts.token}`
@@ -16,6 +19,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
     headers,
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    signal: opts.signal,
   })
   if (!res.ok) {
     let msg = res.statusText
@@ -28,24 +32,61 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   return res.json()
 }
 
-/** Poll a GET endpoint. Returns [data, reload]. */
+/**
+ * Poll a GET endpoint with AbortController race protection and tab-visibility awareness.
+ * Returns [data, reload, error].
+ */
 export function usePoll<T>(path: string | null, intervalMs = 2500, token?: string): [T | undefined, () => void, string | undefined] {
   const [data, setData] = useState<T>()
   const [error, setError] = useState<string>()
   const alive = useRef(true)
+  const inFlight = useRef<AbortController | null>(null)
+
   const load = useCallback(() => {
     if (!path) return
-    api<T>(path, { token })
-      .then((d) => { if (alive.current) { setData(d); setError(undefined) } })
-      .catch((e) => { if (alive.current) setError(String(e.message ?? e)) })
+    inFlight.current?.abort()
+    const controller = new AbortController()
+    inFlight.current = controller
+
+    api<T>(path, { token, signal: controller.signal })
+      .then((d) => {
+        if (alive.current && !controller.signal.aborted) {
+          setData(d)
+          setError(undefined)
+        }
+      })
+      .catch((e: unknown) => {
+        if (e instanceof Error && e.name === 'AbortError') return
+        if (alive.current) {
+          setError(e instanceof Error ? e.message : String(e))
+        }
+      })
   }, [path, token])
+
   useEffect(() => {
     alive.current = true
     setData(undefined)
     load()
-    const id = window.setInterval(load, intervalMs)
-    return () => { alive.current = false; window.clearInterval(id) }
+
+    const tick = () => {
+      if (!document.hidden) load()
+    }
+    const onVisibility = () => {
+      if (!document.hidden) load()
+    }
+
+    const id = window.setInterval(tick, intervalMs)
+    document.addEventListener('visibilitychange', onVisibility)
+
+    return () => {
+      alive.current = false
+      inFlight.current?.abort()
+      inFlight.current = null
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [load, intervalMs])
+
   return [data, load, error]
 }
 

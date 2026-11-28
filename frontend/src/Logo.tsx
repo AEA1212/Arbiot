@@ -1,7 +1,7 @@
-/** Arbiot = Arbio + bot. The letters that spell "bot" are green. */
+/** Arbiot = Arbio + bot. The letters that spell "bot" carry the brand accent. */
 export default function Logo({ className = '' }: { className?: string }) {
   return (
-    <span className={`logo ${className}`} aria-label="Arbiot">
+    <span className={`ark-logo ${className}`.trim()} aria-label="Arbiot">
       Ar<em>b</em>i<em>ot</em>
     </span>
   )

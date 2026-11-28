@@ -1,0 +1,1568 @@
+/* ==========================================================================
+   Arbio Official Design System (`ark`) layered over Bootstrap v5.3.9
+   Exact palette, typography, spacing, and architectural restraint from
+   Arbio's guest reservation hub + brand book.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Neue Haas Grotesk Display Pro";
+  src: url("/fonts/neue-haas-grotesk-display-400.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Neue Haas Grotesk Display Pro";
+  src: url("/fonts/neue-haas-grotesk-display-500.ttf") format("truetype");
+  font-weight: 500 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "ABC Monument Grotesk Mono";
+  src: url("/fonts/abc-monument-grotesk-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root {
+  /* Official Arbio `ark` Primitives */
+  --ark-brand: #ddf299;
+  --ark-dark-100: #121212;
+  --ark-dark-80: #161616;
+  --ark-dark-60: #212121;
+  --ark-dark-40: #2c2c2c;
+  --ark-light-100: #ffffff;
+  --ark-light-80: #f3f3f3;
+  --ark-light-60: #e2e2e2;
+  --ark-light-20: #737373;
+  --ark-light-20-dark: #9a9a9a;
+
+  /* Typography */
+  --ark-font-display: "Neue Haas Grotesk Display Pro", "Haas Grot Disp", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --ark-font-mono: "ABC Monument Grotesk Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Unified Spacing & Radius Scale */
+  --ark-radius-card: 1.25rem;
+  --ark-radius-xl: 0.75rem;
+  --ark-radius-lg: 0.5rem;
+  --ark-pad-card: 1.5rem;
+  --ark-pad-card-sm: 1.125rem;
+  --ark-gutter: 1.5rem;
+  --ark-page-px: clamp(1.25rem, 3vw, 2.375rem);
+  --ark-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Light/Dark Raw Pairs */
+  --ark-bg-light: var(--ark-light-100);
+  --ark-bg-dark: var(--ark-dark-100);
+  --ark-raised-light: var(--ark-light-100);
+  --ark-raised-dark: var(--ark-dark-80);
+  --ark-secondary-light: var(--ark-light-80);
+  --ark-secondary-dark: var(--ark-dark-60);
+  --ark-soft-light: var(--ark-light-60);
+  --ark-soft-dark: var(--ark-dark-40);
+  --ark-inverse-light: var(--ark-dark-100);
+  --ark-inverse-dark: var(--ark-light-100);
+  --ark-text-light: var(--ark-dark-100);
+  --ark-text-dark: var(--ark-light-100);
+  --ark-text-inverse-light: var(--ark-light-100);
+  --ark-text-inverse-dark: var(--ark-dark-100);
+  --ark-subtle-light: #595959;
+  --ark-subtle-dark: #9e9e9e;
+  --ark-muted-light: #6e6e6e;
+  --ark-muted-dark: #b3b3b3;
+  --ark-divider-light: rgba(18, 18, 18, 0.1);
+  --ark-divider-dark: rgba(255, 255, 255, 0.1);
+  --ark-divider-med-light: rgba(18, 18, 18, 0.16);
+  --ark-divider-med-dark: rgba(255, 255, 255, 0.16);
+  --ark-divider-strong-light: rgba(18, 18, 18, 0.34);
+  --ark-divider-strong-dark: rgba(255, 255, 255, 0.32);
+  --ark-tint-light: rgba(18, 18, 18, 0.04);
+  --ark-tint-dark: rgba(255, 255, 255, 0.05);
+
+  /* Brand & Semantic Status Pairs (WCAG >= 4.5:1 text contrast) */
+  --ark-brand-soft-light: #f2f8de;
+  --ark-brand-soft-dark: #232b12;
+  --ark-brand-border-light: #a2ba4d;
+  --ark-brand-border-dark: #748c29;
+  --ark-brand-ink-light: #121212;
+  --ark-brand-ink-dark: #ddf299;
+
+  --ark-urgent-light: #b42318;
+  --ark-urgent-dark: #ff8e80;
+  --ark-urgent-soft-light: #fdeceb;
+  --ark-urgent-soft-dark: #381816;
+
+  --ark-high-light: #9e4204;
+  --ark-high-dark: #f7b267;
+  --ark-high-soft-light: #fdf0e1;
+  --ark-high-soft-dark: #352312;
+
+  --ark-medium-light: #18538e;
+  --ark-medium-dark: #8bc0f7;
+  --ark-medium-soft-light: #e8f1fb;
+  --ark-medium-soft-dark: #18293c;
+
+  --ark-ok-light: #15693f;
+  --ark-ok-dark: #73dfa5;
+  --ark-ok-soft-light: #e4f4eb;
+  --ark-ok-soft-dark: #153022;
+
+  /* Resolved semantic tokens (light default for browsers without light-dark()) */
+  --ark-background: var(--ark-bg-light);
+  --ark-background-raised: var(--ark-raised-light);
+  --ark-background-secondary: var(--ark-secondary-light);
+  --ark-background-soft: var(--ark-soft-light);
+  --ark-background-inverse: var(--ark-inverse-light);
+  --ark-background-tint: var(--ark-tint-light);
+  --ark-text-default: var(--ark-text-light);
+  --ark-text-inverse: var(--ark-text-inverse-light);
+  --ark-text-subtle: var(--ark-subtle-light);
+  --ark-text-muted: var(--ark-muted-light);
+  --ark-divider: var(--ark-divider-light);
+  --ark-divider-medium: var(--ark-divider-med-light);
+  --ark-divider-strong: var(--ark-divider-strong-light);
+  --ark-brand-soft: var(--ark-brand-soft-light);
+  --ark-brand-border: var(--ark-brand-border-light);
+  --ark-brand-ink: var(--ark-brand-ink-light);
+  --ark-urgent: var(--ark-urgent-light);
+  --ark-urgent-soft: var(--ark-urgent-soft-light);
+  --ark-high: var(--ark-high-light);
+  --ark-high-soft: var(--ark-high-soft-light);
+  --ark-medium: var(--ark-medium-light);
+  --ark-medium-soft: var(--ark-medium-soft-light);
+  --ark-ok: var(--ark-ok-light);
+  --ark-ok-soft: var(--ark-ok-soft-light);
+  --ark-scrollbar-track: #f3f3f3;
+  --ark-scrollbar-thumb: #8a8a8a;
+
+  @media (prefers-color-scheme: dark) {
+    --ark-background: var(--ark-bg-dark);
+    --ark-background-raised: var(--ark-raised-dark);
+    --ark-background-secondary: var(--ark-secondary-dark);
+    --ark-background-soft: var(--ark-soft-dark);
+    --ark-background-inverse: var(--ark-inverse-dark);
+    --ark-background-tint: var(--ark-tint-dark);
+    --ark-text-default: var(--ark-text-dark);
+    --ark-text-inverse: var(--ark-text-inverse-dark);
+    --ark-text-subtle: var(--ark-subtle-dark);
+    --ark-text-muted: var(--ark-muted-dark);
+    --ark-divider: var(--ark-divider-dark);
+    --ark-divider-medium: var(--ark-divider-med-dark);
+    --ark-divider-strong: var(--ark-divider-strong-dark);
+    --ark-brand-soft: var(--ark-brand-soft-dark);
+    --ark-brand-border: var(--ark-brand-border-dark);
+    --ark-brand-ink: var(--ark-brand-ink-dark);
+    --ark-urgent: var(--ark-urgent-dark);
+    --ark-urgent-soft: var(--ark-urgent-soft-dark);
+    --ark-high: var(--ark-high-dark);
+    --ark-high-soft: var(--ark-high-soft-dark);
+    --ark-medium: var(--ark-medium-dark);
+    --ark-medium-soft: var(--ark-medium-soft-dark);
+    --ark-ok: var(--ark-ok-dark);
+    --ark-ok-soft: var(--ark-ok-soft-dark);
+    --ark-scrollbar-track: #161616;
+    --ark-scrollbar-thumb: #686868;
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --ark-background: light-dark(var(--ark-bg-light), var(--ark-bg-dark));
+    --ark-background-raised: light-dark(var(--ark-raised-light), var(--ark-raised-dark));
+    --ark-background-secondary: light-dark(var(--ark-secondary-light), var(--ark-secondary-dark));
+    --ark-background-soft: light-dark(var(--ark-soft-light), var(--ark-soft-dark));
+    --ark-background-inverse: light-dark(var(--ark-inverse-light), var(--ark-inverse-dark));
+    --ark-background-tint: light-dark(var(--ark-tint-light), var(--ark-tint-dark));
+    --ark-text-default: light-dark(var(--ark-text-light), var(--ark-text-dark));
+    --ark-text-inverse: light-dark(var(--ark-text-inverse-light), var(--ark-text-inverse-dark));
+    --ark-text-subtle: light-dark(var(--ark-subtle-light), var(--ark-subtle-dark));
+    --ark-text-muted: light-dark(var(--ark-muted-light), var(--ark-muted-dark));
+    --ark-divider: light-dark(var(--ark-divider-light), var(--ark-divider-dark));
+    --ark-divider-medium: light-dark(var(--ark-divider-med-light), var(--ark-divider-med-dark));
+    --ark-divider-strong: light-dark(var(--ark-divider-strong-light), var(--ark-divider-strong-dark));
+    --ark-brand-soft: light-dark(var(--ark-brand-soft-light), var(--ark-brand-soft-dark));
+    --ark-brand-border: light-dark(var(--ark-brand-border-light), var(--ark-brand-border-dark));
+    --ark-brand-ink: light-dark(var(--ark-brand-ink-light), var(--ark-brand-ink-dark));
+    --ark-urgent: light-dark(var(--ark-urgent-light), var(--ark-urgent-dark));
+    --ark-urgent-soft: light-dark(var(--ark-urgent-soft-light), var(--ark-urgent-soft-dark));
+    --ark-high: light-dark(var(--ark-high-light), var(--ark-high-dark));
+    --ark-high-soft: light-dark(var(--ark-high-soft-light), var(--ark-high-soft-dark));
+    --ark-medium: light-dark(var(--ark-medium-light), var(--ark-medium-dark));
+    --ark-medium-soft: light-dark(var(--ark-medium-soft-light), var(--ark-medium-soft-dark));
+    --ark-ok: light-dark(var(--ark-ok-light), var(--ark-ok-dark));
+    --ark-ok-soft: light-dark(var(--ark-ok-soft-light), var(--ark-ok-soft-dark));
+    --ark-scrollbar-track: light-dark(#f3f3f3, #161616);
+    --ark-scrollbar-thumb: light-dark(#8a8a8a, #686868);
+  }
+
+  /* MANDATORY: Keep root color-scheme synced with <meta name="color-scheme"> */
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Bootstrap v5.3.9 Unified Overrides */
+  --bs-body-font-family: var(--ark-font-display);
+  --bs-body-font-size: 0.9375rem;
+  --bs-body-line-height: 1.5;
+  --bs-body-bg: var(--ark-background);
+  --bs-body-color: var(--ark-text-default);
+  --bs-secondary-color: var(--ark-text-subtle);
+  --bs-secondary-bg: var(--ark-background-secondary);
+  --bs-tertiary-bg: var(--ark-background-raised);
+  --bs-border-color: var(--ark-divider-medium);
+  --bs-border-radius: var(--ark-radius-lg);
+  --bs-border-radius-lg: var(--ark-radius-card);
+  --bs-border-radius-sm: 0.375rem;
+  --bs-link-color: var(--ark-text-default);
+  --bs-link-hover-color: var(--ark-text-default);
+  --bs-focus-ring-color: var(--ark-brand);
+
+  accent-color: var(--ark-text-default);
+  scrollbar-color: var(--ark-scrollbar-thumb) var(--ark-scrollbar-track);
+}
+
+[data-bs-theme="dark"],
+[data-bs-theme="light"] {
+  --bs-body-bg: var(--ark-background);
+  --bs-body-color: var(--ark-text-default);
+  --bs-secondary-color: var(--ark-text-subtle);
+  --bs-secondary-bg: var(--ark-background-secondary);
+  --bs-tertiary-bg: var(--ark-background-raised);
+  --bs-border-color: var(--ark-divider-medium);
+  --bs-card-bg: var(--ark-background-raised);
+  --bs-table-bg: var(--ark-background-raised);
+  --bs-table-color: var(--ark-text-default);
+  --bs-table-border-color: var(--ark-divider);
+}
+
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ark-scrollbar-thumb);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--ark-scrollbar-track);
+  }
+}
+
+/* ==========================================================================
+   Base & Official Type Scale (matches guest-reservation-page-mock.html)
+   ========================================================================== */
+body {
+  background-color: var(--ark-background);
+  color: var(--ark-text-default);
+  font-family: var(--ark-font-display);
+  -webkit-font-smoothing: antialiased;
+}
+
+.ark-t-hero {
+  font-family: var(--ark-font-display);
+  font-size: clamp(2.5rem, 1.8rem + 3.2vw, 4.75rem);
+  font-weight: 400;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+}
+
+.ark-t-display-32 {
+  font-family: var(--ark-font-display);
+  font-size: clamp(1.75rem, 1.35rem + 1.1vw, 2.25rem);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+.ark-t-display-24 {
+  font-family: var(--ark-font-display);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.ark-t-display-20 {
+  font-family: var(--ark-font-display);
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.ark-t-mono-12uc {
+  font-family: var(--ark-font-mono);
+  font-size: 0.75rem;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-variant-numeric: slashed-zero tabular-nums;
+}
+
+.ark-t-mono-11uc {
+  font-family: var(--ark-font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-variant-numeric: slashed-zero tabular-nums;
+}
+
+.arbio-mono {
+  font-family: var(--ark-font-mono);
+  font-size: 0.78rem;
+  font-variant-numeric: slashed-zero tabular-nums;
+}
+
+.arbio-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.arbio-subtle {
+  color: var(--ark-text-subtle);
+}
+
+/* Official Arbio Brand Eyebrow Pill (Wheat Gold #DDF299 + Obsidian #121212) */
+.ark-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.5rem;
+  padding: 0.2rem 0.625rem;
+  border-radius: var(--ark-radius-lg);
+  background-color: var(--ark-brand);
+  color: var(--ark-dark-100);
+  font-family: var(--ark-font-mono);
+  font-size: 0.6875rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-variant-numeric: slashed-zero;
+}
+
+/* Official Arbio Section Eyebrow with 6px Wheat Gold Dot */
+.ark-section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--ark-font-mono);
+  font-size: 0.75rem;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ark-text-subtle);
+}
+
+.ark-section-eyebrow::before {
+  content: "";
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 9999px;
+  background-color: var(--ark-brand);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ark-dark-100) 20%, transparent);
+  flex: none;
+}
+
+/* Arbiot wordmark (Arbio + bot) harmonized with Arbio's monochrome + Wheat Gold system */
+.ark-logo {
+  font-family: var(--ark-font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-weight: 400;
+  color: var(--ark-text-subtle);
+}
+
+.ark-logo em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--ark-ok);
+}
+
+[data-bs-theme="dark"] .ark-logo em {
+  color: var(--ark-brand);
+}
+
+/* ==========================================================================
+   Official Arbio App Bar, Containers & Footer (Homogeneous Layout Rhythm)
+   ========================================================================== */
+.ark-app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  background-color: var(--ark-background);
+  border-bottom: 1px solid var(--ark-divider);
+}
+
+.ark-app-bar__inner {
+  min-height: 76px;
+  max-width: 90rem;
+  margin-inline: auto;
+  padding: 0.75rem var(--ark-page-px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+
+.ark-page-shell {
+  width: 100%;
+  max-width: 90rem;
+  margin-inline: auto;
+  padding: 1.75rem var(--ark-page-px) 3.5rem;
+}
+
+.ark-page-shell--workspace {
+  padding-block: 1.5rem;
+}
+
+.ark-editorial-shell {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 2rem var(--ark-page-px) 4rem;
+}
+
+.ark-section-divider {
+  border-top: 1px solid var(--ark-divider-medium);
+  padding-top: 2rem;
+}
+
+.ark-site-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--ark-divider);
+  background-color: var(--ark-background);
+}
+
+.ark-site-footer__inner {
+  max-width: 90rem;
+  margin-inline: auto;
+  min-height: 76px;
+  padding: 1rem var(--ark-page-px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* Official Logo Theme Switching */
+.arbio-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  line-height: 0;
+}
+
+.arbio-logo-img {
+  display: block;
+  width: auto;
+  aspect-ratio: 1217 / 400;
+  object-fit: contain;
+}
+
+.arbio-logo-wrap .arbio-logo-dark { display: none; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .arbio-logo-wrap:not(.arbio-logo-force-light):not(.arbio-logo-force-dark) .arbio-logo-light {
+    display: none;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .arbio-logo-wrap:not(.arbio-logo-force-light):not(.arbio-logo-force-dark) .arbio-logo-dark {
+    display: block;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .arbio-logo-wrap:not(.arbio-logo-force-light) .arbio-logo-light,
+[data-bs-theme="dark"] .arbio-logo-wrap:not(.arbio-logo-force-light) .arbio-logo-light { display: none; }
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .arbio-logo-wrap:not(.arbio-logo-force-light) .arbio-logo-dark,
+[data-bs-theme="dark"] .arbio-logo-wrap:not(.arbio-logo-force-light) .arbio-logo-dark { display: block; }
+
+.arbio-logo-force-dark .arbio-logo-light { display: none !important; }
+.arbio-logo-force-dark .arbio-logo-dark { display: block !important; }
+.arbio-logo-force-light .arbio-logo-light { display: block !important; }
+.arbio-logo-force-light .arbio-logo-dark { display: none !important; }
+
+/* Official 3-state `.ark-preferences` Theme Control Pill */
+.ark-preferences {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  border: 1px solid var(--ark-divider);
+  border-radius: 9999px;
+  padding: 0.1875rem;
+  background-color: var(--ark-background-secondary);
+}
+
+.ark-preferences__option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--ark-text-subtle);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: background-color 150ms var(--ark-ease), color 150ms var(--ark-ease);
+}
+
+.ark-preferences__option:hover:not([aria-pressed="true"]) {
+  color: var(--ark-text-default);
+  background-color: var(--ark-divider);
+}
+
+.ark-preferences__option[aria-pressed="true"] {
+  background-color: var(--ark-background-inverse);
+  color: var(--ark-text-inverse);
+}
+
+/* ==========================================================================
+   Official Arbio Buttons & Surfaces
+   ========================================================================== */
+.ark-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 1.125rem;
+  border-radius: var(--ark-radius-lg);
+  font-family: var(--ark-font-mono);
+  font-size: 0.78rem;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-weight: 400;
+  white-space: nowrap;
+  transition: background-color 150ms var(--ark-ease), border-color 150ms var(--ark-ease), color 150ms var(--ark-ease), box-shadow 150ms var(--ark-ease);
+}
+
+.ark-btn-sm {
+  min-height: 2rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.72rem;
+}
+
+.ark-btn-pill {
+  border-radius: 9999px;
+  padding-inline: 1.375rem;
+}
+
+.ark-btn-primary {
+  --bs-btn-bg: var(--ark-background-inverse);
+  --bs-btn-color: var(--ark-text-inverse);
+  --bs-btn-border-color: var(--ark-background-inverse);
+  --bs-btn-hover-bg: color-mix(in oklab, var(--ark-background-inverse), var(--ark-background) 14%);
+  --bs-btn-hover-color: var(--ark-text-inverse);
+  --bs-btn-hover-border-color: var(--ark-background-inverse);
+  --bs-btn-active-bg: var(--ark-background-inverse);
+  --bs-btn-active-color: var(--ark-text-inverse);
+  --bs-btn-disabled-bg: var(--ark-background-inverse);
+  --bs-btn-disabled-color: var(--ark-text-inverse);
+}
+
+.ark-btn-brand {
+  --bs-btn-bg: var(--ark-brand);
+  --bs-btn-color: var(--ark-dark-100);
+  --bs-btn-border-color: var(--ark-brand-border);
+  --bs-btn-hover-bg: color-mix(in oklab, var(--ark-brand), var(--ark-dark-100) 10%);
+  --bs-btn-hover-color: var(--ark-dark-100);
+  --bs-btn-hover-border-color: var(--ark-dark-100);
+  --bs-btn-active-bg: color-mix(in oklab, var(--ark-brand), var(--ark-dark-100) 16%);
+  --bs-btn-active-color: var(--ark-dark-100);
+  --bs-btn-disabled-bg: var(--ark-brand);
+  --bs-btn-disabled-color: var(--ark-dark-100);
+}
+
+[data-bs-theme="dark"] .ark-btn-brand {
+  --bs-btn-border-color: var(--ark-brand);
+}
+
+.ark-btn-outline {
+  --bs-btn-bg: transparent;
+  --bs-btn-color: var(--ark-text-default);
+  --bs-btn-border-color: var(--ark-divider-strong);
+  --bs-btn-hover-bg: var(--ark-background-tint);
+  --bs-btn-hover-color: var(--ark-text-default);
+  --bs-btn-hover-border-color: var(--ark-text-default);
+  --bs-btn-active-bg: var(--ark-divider);
+  --bs-btn-active-color: var(--ark-text-default);
+}
+
+.ark-btn-danger {
+  --bs-btn-bg: transparent;
+  --bs-btn-color: var(--ark-urgent);
+  --bs-btn-border-color: color-mix(in oklab, var(--ark-urgent) 48%, transparent);
+  --bs-btn-hover-bg: var(--ark-urgent-soft);
+  --bs-btn-hover-color: var(--ark-urgent);
+  --bs-btn-hover-border-color: var(--ark-urgent);
+}
+
+/* Homogeneous Card System */
+.ark-card {
+  background-color: var(--ark-background-raised);
+  border: 1px solid var(--ark-divider-medium);
+  border-radius: var(--ark-radius-card);
+  overflow: hidden;
+}
+
+.ark-card__head {
+  padding: 1.125rem 1.5rem;
+  border-bottom: 1px solid var(--ark-divider);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ark-card__body {
+  padding: 1.5rem;
+}
+
+.ark-link-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  background-color: var(--ark-background-raised);
+  border: 1px solid var(--ark-divider-medium);
+  border-radius: var(--ark-radius-card);
+  padding: 1.375rem 1.5rem;
+  color: var(--ark-text-default);
+  text-decoration: none;
+  transition: border-color 150ms var(--ark-ease), background-color 150ms var(--ark-ease);
+}
+
+.ark-link-card:hover {
+  border-color: var(--ark-text-default);
+  background-color: var(--ark-background-tint);
+  color: var(--ark-text-default);
+}
+
+.ark-link-card:focus-visible {
+  outline: 2px solid var(--ark-text-default);
+  outline-offset: 2px;
+}
+
+.ark-link-card.is-dim {
+  opacity: 0.56;
+}
+
+/* Official Arbio Divided Metadata Grid (matches CHECK-IN | CHECK-OUT strip) */
+.ark-meta-strip {
+  display: grid;
+  grid-template-columns: repeat(var(--ark-meta-cols, 4), minmax(0, 1fr));
+  border-block: 1px solid var(--ark-divider);
+}
+
+.ark-meta-cell {
+  min-width: 0;
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ark-meta-cell:first-child {
+  padding-left: 0;
+}
+
+.ark-meta-cell:last-child {
+  padding-right: 0;
+}
+
+.ark-meta-cell + .ark-meta-cell {
+  border-left: 1px solid var(--ark-divider);
+}
+
+@media (max-width: 767.98px) {
+  .ark-meta-strip {
+    grid-template-columns: 1fr;
+  }
+  .ark-meta-cell,
+  .ark-meta-cell:first-child,
+  .ark-meta-cell:last-child {
+    padding: 0.875rem 0;
+  }
+  .ark-meta-cell + .ark-meta-cell {
+    border-left: 0;
+    border-top: 1px solid var(--ark-divider);
+  }
+}
+
+/* Homogeneous Inset Surface & Header Status Chip */
+.ark-inset {
+  background-color: var(--ark-background-secondary);
+  border: 1px solid var(--ark-divider);
+  border-radius: var(--ark-radius-xl);
+  padding: 1rem 1.125rem;
+}
+
+.ark-header-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.125rem;
+  padding: 0.25rem 0.875rem;
+  border: 1px solid var(--ark-divider);
+  border-radius: 9999px;
+  background-color: var(--ark-background-secondary);
+  color: var(--ark-text-default);
+  font-family: var(--ark-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.ark-alert-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--ark-radius-xl);
+  background-color: var(--ark-urgent-soft);
+  color: var(--ark-urgent);
+  border: 1px solid color-mix(in oklab, var(--ark-urgent) 32%, transparent);
+  font-size: 0.875rem;
+}
+
+.ark-alert-status {
+  padding: 0.75rem 1rem;
+  border-radius: var(--ark-radius-xl);
+  background-color: var(--ark-ok-soft);
+  color: var(--ark-ok);
+  border: 1px solid color-mix(in oklab, var(--ark-ok) 32%, transparent);
+  font-size: 0.875rem;
+}
+
+/* Form Controls */
+.form-control,
+.form-select {
+  background-color: var(--ark-background);
+  color: var(--ark-text-default);
+  border: 1px solid var(--ark-divider-strong);
+  border-radius: var(--ark-radius-lg);
+  padding: 0.5625rem 0.875rem;
+  font-size: 0.9rem;
+}
+
+.form-control-sm,
+.form-select-sm {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.84rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--ark-background);
+  color: var(--ark-text-default);
+  border-color: var(--ark-text-default);
+  box-shadow: 0 0 0 2px var(--ark-brand);
+}
+
+/* ==========================================================================
+   Semantic Status Pills (Mono Uppercase + Icon — WCAG 1.4.1)
+   ========================================================================== */
+.arbio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 9999px;
+  font-family: var(--ark-font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border: 1px solid var(--ark-divider);
+  background-color: var(--ark-background-secondary);
+  color: var(--ark-text-subtle);
+}
+
+.arbio-pill-urgent {
+  background-color: var(--ark-urgent-soft);
+  color: var(--ark-urgent);
+  border-color: color-mix(in oklab, var(--ark-urgent) 30%, transparent);
+}
+
+.arbio-pill-high {
+  background-color: var(--ark-high-soft);
+  color: var(--ark-high);
+  border-color: color-mix(in oklab, var(--ark-high) 30%, transparent);
+}
+
+.arbio-pill-medium {
+  background-color: var(--ark-medium-soft);
+  color: var(--ark-medium);
+  border-color: color-mix(in oklab, var(--ark-medium) 30%, transparent);
+}
+
+.arbio-pill-ok {
+  background-color: var(--ark-ok-soft);
+  color: var(--ark-ok);
+  border-color: color-mix(in oklab, var(--ark-ok) 30%, transparent);
+}
+
+.arbio-pill-ai {
+  background-color: var(--ark-brand);
+  color: var(--ark-dark-100);
+  border-color: var(--ark-brand);
+}
+
+.arbio-status-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--ark-text-subtle);
+  flex: none;
+}
+
+.arbio-status-dot.is-open {
+  background-color: var(--ark-ok);
+}
+
+/* ==========================================================================
+   Auto-Growing Form Fields & OTP Input
+   ========================================================================== */
+.arbio-autogrow {
+  field-sizing: content;
+  height: auto;
+  width: 100%;
+  min-block-size: 2.75lh;
+  max-block-size: 10lh;
+  resize: vertical;
+}
+
+.arbio-otp-input {
+  font-family: var(--ark-font-mono);
+  font-size: 1.25rem;
+  letter-spacing: 0.35em;
+  min-height: 52px;
+  padding: 0.625rem 1rem;
+}
+
+/* ==========================================================================
+   Single-Row Scrollable focusgroup Tabs (tabs guide)
+   ========================================================================== */
+.arbio-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: inline proximity;
+  scroll-padding-inline: 2.5rem;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--ark-divider);
+  padding: 0 1.5rem;
+  background-color: var(--ark-background-raised);
+
+  --fade-size: 2.5rem;
+  --fade-dir: right;
+  --fade-start-pos: 0;
+  --fade-end-pos: 100%;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to var(--fade-dir), black, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat no-clip,
+    linear-gradient(to var(--fade-dir), transparent, black) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat no-clip;
+  animation: arbio-fade-start linear both, arbio-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+}
+
+.arbio-tablist::-webkit-scrollbar { display: none; }
+
+@keyframes arbio-fade-start { to { --fade-start: var(--fade-size); } }
+@keyframes arbio-fade-end { from { --fade-end: var(--fade-size); } }
+
+.arbio-tab {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--ark-text-subtle);
+  font-family: var(--ark-font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-weight: 400;
+  padding: 0.95rem 1rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.arbio-tab:hover,
+.arbio-tab[aria-selected="true"] {
+  color: var(--ark-text-default);
+}
+
+.arbio-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--ark-text-default);
+}
+
+[data-bs-theme="dark"] .arbio-tab[aria-selected="true"]::after {
+  border-block-end-color: var(--ark-brand);
+}
+
+.arbio-tab-count {
+  font-family: var(--ark-font-mono);
+  font-size: 0.6875rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  background-color: var(--ark-background-secondary);
+  color: var(--ark-text-default);
+}
+
+.arbio-tab-count.is-warn {
+  background-color: var(--ark-brand);
+  color: var(--ark-dark-100);
+}
+
+/* Filter Pill Strip (non-shifting) */
+.arbio-filter-list {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.375rem;
+  overflow-x: auto;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--ark-divider);
+  scrollbar-width: none;
+}
+.arbio-filter-list::-webkit-scrollbar { display: none; }
+
+.arbio-filter-btn {
+  flex: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ark-text-subtle);
+  border-radius: 9999px;
+  padding: 0.32rem 0.75rem;
+  font-family: var(--ark-font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.arbio-filter-btn:hover {
+  color: var(--ark-text-default);
+  background-color: var(--ark-background-tint);
+}
+
+.arbio-filter-btn[aria-selected="true"] {
+  background-color: var(--ark-background-inverse);
+  color: var(--ark-text-inverse);
+}
+
+/* ==========================================================================
+   Team Inbox Split Workspace (dvh + container queries)
+   ========================================================================== */
+.arbio-inbox-shell {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  height: calc(100dvh - 126px);
+  min-height: 560px;
+  overflow: hidden;
+  container-type: inline-size;
+  background-color: var(--ark-background-raised);
+  border: 1px solid var(--ark-divider-medium);
+  border-radius: var(--ark-radius-card);
+}
+
+.arbio-inbox-body {
+  display: grid;
+  grid-template-columns: minmax(300px, 370px) 1fr;
+  min-height: 0;
+}
+
+.arbio-inbox-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--ark-divider);
+  background-color: var(--ark-background);
+}
+
+.arbio-case-scroll {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.arbio-case-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ark-divider);
+  border-left: 3px solid transparent;
+  padding: 1rem 1.125rem;
+  cursor: pointer;
+  color: inherit;
+  transition: background-color 120ms var(--ark-ease);
+}
+
+.arbio-case-row:hover {
+  background-color: var(--ark-background-tint);
+}
+
+.arbio-case-row.is-active {
+  background-color: var(--ark-background-raised);
+  box-shadow: inset -3px 0 0 var(--ark-text-default);
+}
+
+[data-bs-theme="dark"] .arbio-case-row.is-active {
+  box-shadow: inset -3px 0 0 var(--ark-brand);
+}
+
+.arbio-case-row.prio-urgent { border-left-color: var(--ark-urgent); }
+.arbio-case-row.prio-high { border-left-color: var(--ark-high); }
+.arbio-case-row.prio-medium { border-left-color: var(--ark-medium); }
+
+.arbio-inbox-detail {
+  overflow-y: auto;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.arbio-case-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.arbio-case-cols > .arbio-case-sec + .arbio-case-sec {
+  border-left: 1px solid var(--ark-divider);
+}
+
+.arbio-approval-band {
+  background-color: var(--ark-brand-soft);
+  border-bottom: 1px solid var(--ark-brand-border);
+}
+
+.arbio-approval-card {
+  background-color: var(--ark-background-raised);
+  border: 1px solid var(--ark-brand-border);
+  border-radius: var(--ark-radius-xl);
+  padding: 1.125rem 1.25rem;
+}
+
+.arbio-briefing-card {
+  background-color: var(--ark-brand-soft);
+  border: 1px solid var(--ark-brand-border);
+  border-radius: var(--ark-radius-xl);
+  padding: 1rem 1.125rem;
+}
+
+.arbio-task-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--ark-divider);
+  cursor: pointer;
+}
+.arbio-task-row:last-child { border-bottom: 0; }
+.arbio-task-row.is-done .arbio-task-desc {
+  text-decoration: line-through;
+  color: var(--ark-text-subtle);
+}
+
+.arbio-log-scroll {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.arbio-log-item {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--ark-divider);
+  font-size: 0.84rem;
+}
+
+@container (width < 880px) {
+  .arbio-inbox-body { grid-template-columns: 1fr; }
+  .arbio-inbox-list {
+    border-right: 0;
+    border-bottom: 1px solid var(--ark-divider);
+    max-height: 38dvh;
+  }
+}
+
+@container (width < 680px) {
+  .arbio-case-cols { grid-template-columns: 1fr; }
+  .arbio-case-cols > .arbio-case-sec + .arbio-case-sec {
+    border-left: 0;
+    border-top: 1px solid var(--ark-divider);
+  }
+}
+
+@media (max-width: 900px) {
+  .arbio-inbox-shell {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+}
+
+/* ==========================================================================
+   Guest Chat & Conversation Bubbles
+   ========================================================================== */
+.arbio-chat-shell {
+  display: flex;
+  flex-direction: column;
+  height: clamp(440px, calc(100dvh - 380px), 660px);
+}
+
+.arbio-chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.arbio-bubble {
+  max-width: 82%;
+  padding: 0.8rem 1.05rem;
+  border-radius: 1rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.925rem;
+  line-height: 1.48;
+  border: 1px solid var(--ark-divider);
+}
+
+.arbio-bubble-guest-self {
+  align-self: flex-end;
+  background-color: var(--ark-background-inverse);
+  color: var(--ark-text-inverse);
+  border-color: var(--ark-background-inverse);
+  border-bottom-right-radius: 0.25rem;
+}
+
+.arbio-bubble-reply,
+.arbio-bubble-team-in {
+  align-self: flex-start;
+  background-color: var(--ark-background-secondary);
+  color: var(--ark-text-default);
+  border-bottom-left-radius: 0.25rem;
+}
+
+.arbio-bubble-team-ai {
+  align-self: flex-end;
+  background-color: var(--ark-brand-soft);
+  color: var(--ark-text-default);
+  border-color: var(--ark-brand-border);
+  border-bottom-right-radius: 0.25rem;
+}
+
+.arbio-bubble-team-out {
+  align-self: flex-end;
+  background-color: var(--ark-background);
+  color: var(--ark-text-default);
+  border-color: var(--ark-divider-strong);
+  border-bottom-right-radius: 0.25rem;
+}
+
+.arbio-bubble-meta {
+  font-family: var(--ark-font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  opacity: 0.72;
+  margin-top: 0.35rem;
+}
+
+/* ==========================================================================
+   Responsive Container-Query Data Tables (responsive-table guide)
+   ========================================================================== */
+.arbio-table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(66dvh, 620px);
+  container-type: inline-size;
+  border: 1px solid var(--ark-divider-medium);
+  border-radius: var(--ark-radius-xl);
+  background-color: var(--ark-background-raised);
+}
+
+.arbio-table-wrap:focus-visible {
+  outline: 2px solid var(--ark-text-default);
+  outline-offset: 2px;
+}
+
+.arbio-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.arbio-table caption {
+  caption-side: top;
+  padding: 0.75rem 1rem;
+  font-family: var(--ark-font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ark-text-subtle);
+  border-bottom: 1px solid var(--ark-divider);
+  background-color: var(--ark-background-raised);
+}
+
+.arbio-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.arbio-table thead th {
+  background-color: var(--ark-background-secondary);
+  color: var(--ark-text-subtle);
+  font-family: var(--ark-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--ark-divider-medium);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.arbio-table tbody th,
+.arbio-table tbody td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--ark-divider);
+  vertical-align: top;
+  background-color: var(--ark-background-raised);
+}
+
+.arbio-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.arbio-table tbody tr.is-processed td,
+.arbio-table tbody tr.is-processed th { opacity: 0.75; }
+.arbio-table tbody tr.is-parked td,
+.arbio-table tbody tr.is-parked th,
+.arbio-table tbody tr.is-skipped td,
+.arbio-table tbody tr.is-skipped th { opacity: 0.62; }
+
+@container (width < 600px) {
+  .arbio-table,
+  .arbio-table thead,
+  .arbio-table tbody,
+  .arbio-table tr,
+  .arbio-table th,
+  .arbio-table td {
+    display: block;
+  }
+
+  .arbio-table thead { display: none; }
+
+  .arbio-table tbody tr {
+    margin: 0.75rem;
+    border: 1px solid var(--ark-divider-medium);
+    border-radius: var(--ark-radius-xl);
+    overflow: hidden;
+  }
+
+  .arbio-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    inset-inline-start: auto;
+    z-index: 2;
+    background-color: var(--ark-background-secondary);
+    border-bottom: 1px solid var(--ark-divider);
+    white-space: normal;
+  }
+
+  .arbio-table tbody td {
+    border-bottom: 1px solid var(--ark-divider);
+    padding: 0.625rem 0.875rem;
+  }
+
+  .arbio-table tbody td:last-child { border-bottom: 0; }
+
+  .arbio-table tbody td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-family: var(--ark-font-mono);
+    font-size: 0.6875rem;
+    color: var(--ark-text-subtle);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+}
+
+/* ==========================================================================
+   Schedule Board (7-Day Grid)
+   ========================================================================== */
+.arbio-cal-wrap { overflow-x: auto; }
+
+.arbio-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(168px, 1fr));
+  gap: 0.75rem;
+  min-width: 1180px;
+}
+
+.arbio-cal-day {
+  border: 1px solid var(--ark-divider-medium);
+  border-radius: var(--ark-radius-xl);
+  background-color: var(--ark-background-raised);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.arbio-cal-day.is-today {
+  border-color: var(--ark-text-default);
+}
+
+[data-bs-theme="dark"] .arbio-cal-day.is-today {
+  border-color: var(--ark-brand);
+}
+
+.arbio-cal-day.is-past { opacity: 0.7; }
+
+.arbio-cal-item {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--ark-divider);
+  border-left-width: 3px;
+  background-color: var(--ark-background);
+  border-radius: var(--ark-radius-lg);
+  padding: 0.5rem 0.625rem;
+  font-size: 0.8125rem;
+  color: inherit;
+  cursor: pointer;
+}
+
+.arbio-cal-item:disabled { cursor: default; }
+.arbio-cal-item:not(:disabled):hover { background-color: var(--ark-background-secondary); }
+.arbio-cal-item.is-done .arbio-cal-what { text-decoration: line-through; color: var(--ark-text-subtle); }
+.arbio-cal-item.is-gone { opacity: 0.6; }
+
+.k-deadline { border-left-color: var(--ark-urgent) !important; }
+.k-task { border-left-color: var(--ark-brand-border) !important; }
+.k-followup { border-left-color: var(--ark-high) !important; }
+.k-arrival { border-left-color: var(--ark-ok) !important; }
+.k-departure { border-left-color: var(--ark-text-subtle) !important; }
+.k-cleaning { border-left-color: var(--ark-medium) !important; }
+.k-repair { border-left-color: var(--ark-high) !important; }
+.k-building { border-left-color: var(--ark-text-subtle) !important; }
+.k-payment { border-left-color: var(--ark-urgent) !important; }
+
+.arbio-kchip {
+  border: 1px solid var(--ark-divider-strong);
+  border-left-width: 4px;
+  background-color: var(--ark-background);
+  color: var(--ark-text-default);
+  border-radius: 9999px;
+  padding: 0.22rem 0.7rem;
+  font-family: var(--ark-font-mono);
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.arbio-kchip.is-off {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+.arbio-now-line {
+  position: relative;
+  border-top: 2px solid var(--ark-urgent);
+  margin: 0.5rem 0 0.25rem;
+}
+
+.arbio-now-line span {
+  position: absolute;
+  top: -0.65rem;
+  right: 0;
+  font-family: var(--ark-font-mono);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  background-color: var(--ark-background-raised);
+  color: var(--ark-urgent);
+  padding: 0 0.35rem;
+}
+
+/* ==========================================================================
+   Native <dialog> Modal (dialog guide)
+   ========================================================================== */
+.arbio-dialog {
+  border: 1px solid var(--ark-divider-strong);
+  border-radius: var(--ark-radius-card);
+  background-color: var(--ark-background-raised);
+  color: var(--ark-text-default);
+  padding: 0;
+  max-width: min(480px, calc(100dvw - 2rem));
+  width: 100%;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+}
+
+.arbio-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.arbio-dialog__body {
+  padding: 2rem;
+}
+
+.arbio-dialog__footer {
+  padding: 1.125rem 2rem;
+  border-top: 1px solid var(--ark-divider);
+  background-color: var(--ark-background-secondary);
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(18, 18, 18, 0.58);
+  backdrop-filter: blur(3px);
+}
+
+/* ==========================================================================
+   Persistent Manual Popover Toasts (persistent-toast-notifications guide)
+   ========================================================================== */
+.arbio-toast-region {
+  position: fixed;
+  inset-block-end: 1.25rem;
+  inset-inline-end: 1.25rem;
+  z-index: 1090;
+  pointer-events: none;
+  max-width: min(400px, calc(100dvw - 2.5rem));
+  width: 100%;
+}
+
+.arbio-toast-item[popover] {
+  position: fixed;
+  inset: auto 1.25rem 1.25rem auto;
+  margin: 0;
+  max-width: min(400px, calc(100dvw - 2.5rem));
+  width: 100%;
+  border: 1px solid var(--ark-divider-strong);
+  border-left: 4px solid var(--ark-text-default);
+  border-radius: var(--ark-radius-xl);
+  background-color: var(--ark-background-raised);
+  color: var(--ark-text-default);
+  padding: 0.875rem 1rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 180ms var(--ark-ease), transform 180ms var(--ark-ease), display 180ms var(--ark-ease), overlay 180ms var(--ark-ease);
+  transition-behavior: allow-discrete;
+}
+
+.arbio-toast-item[popover].is-error { border-left-color: var(--ark-urgent); }
+.arbio-toast-item[popover].is-success { border-left-color: var(--ark-ok); }
+
+.arbio-toast-item[popover]:is(:popover-open, .\:popover-open) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@starting-style {
+  .arbio-toast-item[popover]:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@supports not selector(:popover-open) {
+  .arbio-toast-item[popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Reduced Motion & Forced Colors Mode
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .ark-card,
+  .ark-link-card,
+  .arbio-pill,
+  .arbio-bubble,
+  .arbio-dialog,
+  .arbio-toast-item[popover] {
+    border: 1px solid CanvasText;
+  }
+  .arbio-case-row.is-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .arbio-tab[aria-selected="true"]::after {
+    border-block-end: 3px solid Highlight;
+  }
+}
