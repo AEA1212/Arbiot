@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { api, usePoll } from '../api'
+import { useToast } from '../components/ToastContext'
 import { addIsoDays } from '../lib/dates'
 
 /* ------------------------------------------------------------------ knowledge */
@@ -45,22 +46,29 @@ const STATE_PILL: Record<string, { cls: string; icon: string; label: string }> =
   stale: { cls: '', icon: 'bi-archive', label: 'Retired' },
 }
 
-export function TeamKnowledge({ team, actor }: { team: string; actor: string }) {
+export function TeamKnowledge({ team, actor, onChanged }: { team: string; actor: string; onChanged?: () => void }) {
   const [v, reload] = usePoll<KnowledgeView>(`/api/teams/${team}/knowledge`, 5000)
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState({ title: '', body: '' })
   const [adding, setAdding] = useState(false)
   const [nw, setNw] = useState({ title: '', body: '', scope_id: '' })
   const [msg, setMsg] = useState<string>()
+  const { notify } = useToast()
 
   async function run(fn: () => Promise<unknown>, ok?: string) {
     setMsg(undefined)
     try {
       await fn()
-      if (ok) setMsg(ok)
+      if (ok) {
+        setMsg(ok)
+        notify(ok, 'success')
+      }
       reload()
+      onChanged?.()
     } catch (e) {
-      setMsg((e as Error).message)
+      const err = (e as Error).message
+      setMsg(err)
+      notify(err, 'error')
     }
   }
 
@@ -478,11 +486,14 @@ export function TeamRules({ team, actor }: { team: string; actor: string }) {
   const [rules, reload] = usePoll<Rule[]>(`/api/teams/${team}/rules`, 8000)
   const [edits, setEdits] = useState<Record<string, string>>({})
   const [msg, setMsg] = useState<Record<string, string>>({})
+  const { notify } = useToast()
 
   async function save(p: Param, value: number | boolean, rule: string) {
     try {
       await api(`/api/settings/${p.key}`, { method: 'PUT', body: { team, value, actor } })
-      setMsg({ ...msg, [rule]: 'Saved. The backend uses this value from the next event.' })
+      const okText = 'Saved. The backend uses this value from the next event.'
+      setMsg({ ...msg, [rule]: okText })
+      notify(`${p.label} updated.`, 'success')
       setEdits((e) => {
         const n = { ...e }
         delete n[p.key]
@@ -490,7 +501,9 @@ export function TeamRules({ team, actor }: { team: string; actor: string }) {
       })
       reload()
     } catch (e) {
-      setMsg({ ...msg, [rule]: (e as Error).message })
+      const err = (e as Error).message
+      setMsg({ ...msg, [rule]: err })
+      notify(err, 'error')
     }
   }
 

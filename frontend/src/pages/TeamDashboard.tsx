@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, getActor, setActorName, TEAM_SHORT, usePoll } from '../api'
+import { useToast } from '../components/ToastContext'
 import { TeamData, TeamKnowledge, TeamOccupancy, TeamRules, TeamSchedule } from './TeamTools'
+
+interface TeamNotification {
+  id: number
+  at: string
+  team: string
+  person: string | null
+  channel: string
+  text: string
+  case_id: number | null
+}
 
 export interface Team {
   key: string
@@ -132,19 +143,41 @@ function priorityPillClass(p: string): string {
 
 /** One team's own dashboard (opened at /team/<key>): case list and open case in one workspace. */
 export default function TeamDashboard({ team }: { team: string }) {
-  const [teams] = usePoll<Team[]>('/api/teams', 3000)
-  const [cases] = usePoll<CaseRow[]>(`/api/teams/${team}/cases`, 3000)
+  const [includeClosed, setIncludeClosed] = useState(false)
+  const [teams, reloadTeams] = usePoll<Team[]>('/api/teams', 3000)
+  const [cases, reloadCases] = usePoll<CaseRow[]>(`/api/teams/${team}/cases${includeClosed ? '?include_closed=true' : ''}`, 3000)
+  const [notifications] = usePoll<TeamNotification[]>(`/api/notifications?team=${team}&limit=30`, 4000)
   const [selected, setSelected] = useState<number | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [actor, setActor] = useState(getActor())
   const [tab, setTab] = useState<TabKey>(tabFromHash)
   const tabRefs = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({})
+  const notifRef = useRef<HTMLDivElement>(null)
   const current = teams?.find((t) => t.key === team)
 
   const shown = useMemo(
     () => (cases ?? []).filter((c) => filter === 'all' || (filter === 'ok' ? c.pending_approvals > 0 : c.overdue)),
     [cases, filter],
   )
+
+  function openCaseById(id: number) {
+    if (cases && !cases.some((c) => c.id === id) && !includeClosed) {
+      setIncludeClosed(true)
+    }
+    setSelected(id)
+    setFilter('all')
+    openTab('cases')
+    try {
+      ;(notifRef.current as (HTMLDivElement & { hidePopover?: () => void }) | null)?.hidePopover?.()
+    } catch {
+      /* popover already closed */
+    }
+  }
+
+  function refreshWorkspace() {
+    reloadCases()
+    reloadTeams()
+  }
 
   function openTab(t: TabKey) {
     setTab(t)
@@ -165,15 +198,17 @@ export default function TeamDashboard({ team }: { team: string }) {
 
   useEffect(() => {
     setSelected(null)
+    setIncludeClosed(false)
   }, [team])
 
   useEffect(() => {
+    if (!cases) return
     if (shown.length > 0 && (selected === null || !shown.some((c) => c.id === selected))) {
       setSelected(shown[0].id)
     } else if (shown.length === 0 && selected !== null) {
       setSelected(null)
     }
-  }, [shown, selected])
+  }, [cases, shown, selected])
 
   useEffect(() => {
     if (current) document.title = `${current.label} · Arbiot`
@@ -229,21 +264,81 @@ export default function TeamDashboard({ team }: { team: string }) {
           )}
         </div>
 
-        <div className="d-flex align-items-center gap-2">
-          <label className="ark-t-mono-11uc arbio-subtle text-nowrap mb-0" htmlFor="actor">
-            Signed in as
-          </label>
-          <input
-            id="actor"
-            type="text"
-            className="form-control form-control-sm"
-            style={{ width: 175 }}
-            value={actor}
-            onChange={(e) => {
-              setActor(e.target.value)
-              setActorName(e.target.value)
-            }}
-          />
+        <div className="d-flex flex-wrap align-items-center gap-3">
+          <button
+            type="button"
+            className="btn ark-btn ark-btn-sm ark-btn-pill ark-btn-outline"
+            {...({ popovertarget: 'team-notifs-popover' } as Record<string, string>)}
+          >
+            <i className="bi bi-bell" aria-hidden="true" />
+            <span>Alerts</span>
+            {notifications && notifications.length > 0 && (
+              <span className="arbio-tab-count is-warn">{notifications.length}</span>
+            )}
+          </button>
+
+          <div
+            ref={notifRef}
+            id="team-notifs-popover"
+            className="arbio-notif-popover"
+            {...({ popover: 'auto' } as Record<string, string>)}
+          >
+            <div className="ark-card__head">
+              <span className="ark-section-eyebrow">Team Alerts</span>
+              <button
+                type="button"
+                className="btn ark-btn ark-btn-sm ark-btn-outline"
+                style={{ minHeight: '1.7rem', padding: '0.15rem 0.5rem' }}
+                aria-label="Close alerts"
+                {...({ popovertarget: 'team-notifs-popover', popovertargetaction: 'hide' } as Record<string, string>)}
+              >
+                <i className="bi bi-x-lg" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="arbio-notif-list">
+              {(!notifications || notifications.length === 0) && (
+                <div className="p-4 text-center small arbio-subtle">No team alerts yet.</div>
+              )}
+              {notifications?.map((n) => (
+                <div key={n.id} className="arbio-notif-row">
+                  <div className="d-flex align-items-center justify-content-between gap-2">
+                    <span className="ark-t-mono-11uc arbio-subtle">
+                      {n.at} · {n.channel}
+                      {n.person ? ` · ${n.person}` : ''}
+                    </span>
+                    {n.case_id && (
+                      <button
+                        type="button"
+                        className="btn ark-btn ark-btn-sm ark-btn-outline"
+                        style={{ minHeight: '1.6rem', padding: '0.1rem 0.5rem' }}
+                        onClick={() => openCaseById(n.case_id!)}
+                      >
+                        Case #{n.case_id}
+                      </button>
+                    )}
+                  </div>
+                  <div className="small">{n.text}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="d-flex align-items-center gap-2">
+            <label className="ark-t-mono-11uc arbio-subtle text-nowrap mb-0" htmlFor="actor">
+              Signed in as
+            </label>
+            <input
+              id="actor"
+              type="text"
+              className="form-control form-control-sm"
+              style={{ width: 175 }}
+              value={actor}
+              onChange={(e) => {
+                setActor(e.target.value)
+                setActorName(e.target.value)
+              }}
+            />
+          </div>
         </div>
       </header>
 
@@ -283,14 +378,7 @@ export default function TeamDashboard({ team }: { team: string }) {
 
       {tab === 'schedule' && (
         <div role="tabpanel" aria-labelledby="team-tab-schedule" className="overflow-auto p-4">
-          <TeamSchedule
-            team={team}
-            onOpenCase={(id) => {
-              setSelected(id)
-              setFilter('all')
-              openTab('cases')
-            }}
-          />
+          <TeamSchedule team={team} onOpenCase={openCaseById} />
         </div>
       )}
       {tab === 'occupancy' && (
@@ -302,7 +390,7 @@ export default function TeamDashboard({ team }: { team: string }) {
       )}
       {tab === 'knowledge' && (
         <div role="tabpanel" aria-labelledby="team-tab-knowledge" className="overflow-auto p-4">
-          <TeamKnowledge team={team} actor={actor} />
+          <TeamKnowledge team={team} actor={actor} onChanged={reloadTeams} />
         </div>
       )}
       {tab === 'data' && (
@@ -319,34 +407,47 @@ export default function TeamDashboard({ team }: { team: string }) {
       {tab === 'cases' && (
         <div role="tabpanel" aria-labelledby="team-tab-cases" className="arbio-inbox-body">
           <aside className="arbio-inbox-list" aria-label="Team cases">
-            <div
-              className="arbio-filter-list"
-              role="tablist"
-              aria-label="Filter cases"
-              {...({ focusgroup: 'tablist nomemory' } as Record<string, string>)}
-            >
-              {(
-                [
-                  { key: 'all', label: 'All', count: cases?.length ?? 0 },
-                  { key: 'ok', label: 'Waiting OK', count: okCount },
-                  { key: 'overdue', label: 'Overdue', count: overdueCount },
-                ] as const
-              ).map((f) => {
-                const isSelected = filter === f.key
-                return (
-                  <button
-                    key={f.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    className="arbio-filter-btn"
-                    onClick={() => setFilter(f.key)}
-                    {...(isSelected ? ({ focusgroupstart: '' } as Record<string, string>) : {})}
-                  >
-                    {f.label} <span className="arbio-tabular opacity-75 ms-1">{f.count}</span>
-                  </button>
-                )
-              })}
+            <div className="arbio-filter-list align-items-center">
+              <div
+                className="d-inline-flex flex-nowrap gap-1"
+                role="tablist"
+                aria-label="Filter cases"
+                {...({ focusgroup: 'tablist nomemory' } as Record<string, string>)}
+              >
+                {(
+                  [
+                    { key: 'all', label: 'All', count: cases?.length ?? 0 },
+                    { key: 'ok', label: 'To OK', count: okCount },
+                    { key: 'overdue', label: 'Overdue', count: overdueCount },
+                  ] as const
+                ).map((f) => {
+                  const isSelected = filter === f.key
+                  return (
+                    <button
+                      key={f.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      className="arbio-filter-btn"
+                      onClick={() => setFilter(f.key)}
+                      {...(isSelected ? ({ focusgroupstart: '' } as Record<string, string>) : {})}
+                    >
+                      {f.label} <span className="arbio-tabular opacity-75 ms-1">{f.count}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              {cases && (
+                <button
+                  type="button"
+                  className="arbio-filter-btn ms-auto"
+                  aria-pressed={includeClosed}
+                  onClick={() => setIncludeClosed((v) => !v)}
+                  title="Include closed cases in list"
+                >
+                  {includeClosed ? 'Hide closed' : '+ Closed'}
+                </button>
+              )}
             </div>
 
             <div className="arbio-case-scroll">
@@ -393,7 +494,7 @@ export default function TeamDashboard({ team }: { team: string }) {
 
           <div className="arbio-inbox-detail">
             {selected ? (
-              <CaseDetail id={selected} actor={actor} />
+              <CaseDetail id={selected} actor={actor} onChanged={refreshWorkspace} />
             ) : (
               <div className="p-5 text-center arbio-subtle small">
                 {cases && cases.length > 0 ? 'No cases match the current filter.' : 'No open cases for this team.'}
@@ -406,7 +507,7 @@ export default function TeamDashboard({ team }: { team: string }) {
   )
 }
 
-function CaseDetail({ id, actor }: { id: number; actor: string }) {
+function CaseDetail({ id, actor, onChanged }: { id: number; actor: string; onChanged: () => void }) {
   const [d, reload] = usePoll<Detail>(`/api/cases/${id}`, 2500)
   const [reply, setReply] = useState('')
   const [note, setNote] = useState('')
@@ -414,6 +515,7 @@ function CaseDetail({ id, actor }: { id: number; actor: string }) {
   const [loadingAssist, setLoadingAssist] = useState(false)
   const [error, setError] = useState<string>()
   const convo = useRef<HTMLDivElement>(null)
+  const { notify } = useToast()
 
   useEffect(() => {
     setAssist(undefined)
@@ -427,13 +529,17 @@ function CaseDetail({ id, actor }: { id: number; actor: string }) {
     if (convo.current) convo.current.scrollTop = convo.current.scrollHeight
   }, [id, msgCount])
 
-  async function call(path: string, body: unknown) {
+  async function call(path: string, body: unknown, toastText?: string) {
     setError(undefined)
     try {
       await api(path, { body })
       reload()
+      onChanged()
+      if (toastText) notify(toastText, 'success')
     } catch (e) {
-      setError((e as Error).message)
+      const msg = (e as Error).message
+      setError(msg)
+      notify(msg, 'error')
     }
   }
 
@@ -447,7 +553,9 @@ function CaseDetail({ id, actor }: { id: number; actor: string }) {
       setAssist(r)
       if (r.draft_reply) setReply(r.draft_reply)
     } catch (e) {
-      setError((e as Error).message)
+      const msg = (e as Error).message
+      setError(msg)
+      notify(msg, 'error')
     } finally {
       setLoadingAssist(false)
     }
@@ -456,14 +564,14 @@ function CaseDetail({ id, actor }: { id: number; actor: string }) {
   function handleSendReply(e: FormEvent) {
     e.preventDefault()
     if (!reply.trim()) return
-    void call(`/api/cases/${id}/reply`, { text: reply, actor })
+    void call(`/api/cases/${id}/reply`, { text: reply, actor }, 'Reply sent to guest.')
     setReply('')
   }
 
   function handleAddNote(e: FormEvent) {
     e.preventDefault()
     if (!note.trim()) return
-    void call(`/api/cases/${id}/note`, { text: note, actor })
+    void call(`/api/cases/${id}/note`, { text: note, actor }, 'Internal note saved.')
     setNote('')
   }
 
@@ -523,7 +631,13 @@ function CaseDetail({ id, actor }: { id: number; actor: string }) {
             aria-label="Case status"
             className="form-select form-select-sm w-auto"
             value={c.status}
-            onChange={(e) => void call(`/api/cases/${id}/status`, { status: e.target.value, actor })}
+            onChange={(e) =>
+              void call(
+                `/api/cases/${id}/status`,
+                { status: e.target.value, actor },
+                `Case #${id} marked ${STATUS_LABEL[e.target.value] ?? e.target.value}.`,
+              )
+            }
           >
             {Object.entries(STATUS_LABEL).map(([k, v]) => (
               <option key={k} value={k}>
@@ -557,7 +671,13 @@ function CaseDetail({ id, actor }: { id: number; actor: string }) {
             className="form-select form-select-sm w-auto"
             value=""
             onChange={(e) => {
-              if (e.target.value) void call(`/api/cases/${id}/reassign`, { team: e.target.value, actor })
+              if (e.target.value) {
+                void call(
+                  `/api/cases/${id}/reassign`,
+                  { team: e.target.value, actor },
+                  `Moved case #${id} to ${TEAM_SHORT[e.target.value] ?? e.target.value}.`,
+                )
+              }
             }}
           >
             <option value="">Move to team…</option>
@@ -598,7 +718,15 @@ function CaseDetail({ id, actor }: { id: number; actor: string }) {
           </div>
           <div className="d-flex flex-column gap-3">
             {pending.map((a) => (
-              <ApprovalCard key={a.id} a={a} actor={actor} onDone={reload} />
+              <ApprovalCard
+                key={a.id}
+                a={a}
+                actor={actor}
+                onDone={() => {
+                  reload()
+                  onChanged()
+                }}
+              />
             ))}
           </div>
         </section>
@@ -722,7 +850,11 @@ function CaseDetail({ id, actor }: { id: number; actor: string }) {
                   <div
                     key={i}
                     className={`arbio-bubble ${
-                      m.incoming ? 'arbio-bubble-team-in' : m.from === 'Arbio AI' ? 'arbio-bubble-team-ai' : 'arbio-bubble-team-out'
+                      m.incoming
+                        ? 'arbio-bubble-team-in'
+                        : m.from === 'Arbio AI' || m.from.startsWith('Arbio (automatic')
+                          ? 'arbio-bubble-team-ai'
+                          : 'arbio-bubble-team-out'
                     }`}
                   >
                     <div className="arbio-bubble-meta arbio-tabular mt-0 mb-1">
@@ -820,6 +952,7 @@ function ApprovalCard({ a, actor, onDone }: { a: Approval; actor: string; onDone
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string>()
   const editable = typeof a.params.text === 'string'
+  const { notify } = useToast()
 
   async function decide(kind: 'approve' | 'reject') {
     setBusy(true)
@@ -828,9 +961,12 @@ function ApprovalCard({ a, actor, onDone }: { a: Approval; actor: string; onDone
       await api(`/api/approvals/${a.id}/${kind}`, {
         body: { actor, text: editable && text !== initialText ? text : null },
       })
+      notify(kind === 'approve' ? 'Action approved and executed.' : 'Action rejected.', kind === 'approve' ? 'success' : 'info')
       onDone()
     } catch (e) {
-      setErr((e as Error).message)
+      const msg = (e as Error).message
+      setErr(msg)
+      notify(msg, 'error')
     } finally {
       setBusy(false)
     }

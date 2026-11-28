@@ -10,6 +10,14 @@ interface Situation {
   guests: { reservation_id: string; name: string; number: string }[]
 }
 
+interface OverviewStats {
+  events_processed: number
+  ai_messages: number
+  cases: number
+  open_cases: number
+  pending_approvals: number
+}
+
 const TEAM_ROLE: Record<string, string> = {
   guest_comm_de_at: 'Answers guests, owns every guest case',
   property_management_de: 'Berlin flats, owners, technicians',
@@ -22,10 +30,11 @@ const TEAM_ROLE: Record<string, string> = {
 export default function Hub({ clock }: { clock?: ClockInfo }) {
   const [teams] = usePoll<Team[]>('/api/teams', 4000)
   const [sits] = usePoll<Situation[]>('/api/situations', 15000)
+  const [overview] = usePoll<OverviewStats>('/api/overview', 4000)
 
-  const totalOpen = teams?.reduce((sum, t) => sum + t.open, 0) ?? 0
+  const totalOpen = overview?.open_cases ?? teams?.reduce((sum, t) => sum + t.open, 0) ?? 0
   const totalUrgent = teams?.reduce((sum, t) => sum + t.urgent, 0) ?? 0
-  const totalApprovals = teams?.reduce((sum, t) => sum + t.approvals, 0) ?? 0
+  const totalApprovals = overview?.pending_approvals ?? teams?.reduce((sum, t) => sum + t.approvals, 0) ?? 0
   const activeSits = sits?.filter((s) => s.enabled).length ?? 0
 
   return (
@@ -90,7 +99,11 @@ export default function Hub({ clock }: { clock?: ClockInfo }) {
           <div className="ark-meta-cell">
             <span className="ark-t-mono-11uc arbio-subtle">Open cases</span>
             <span className="ark-t-display-24 arbio-tabular">{totalOpen}</span>
-            <span className="ark-t-mono-11uc arbio-subtle">Across {teams?.length ?? 6} desks</span>
+            <span className="ark-t-mono-11uc arbio-subtle">
+              {overview
+                ? `${overview.events_processed} events · ${overview.ai_messages} AI replies`
+                : `Across ${teams?.length ?? 6} desks`}
+            </span>
           </div>
 
           <div className="ark-meta-cell">
@@ -151,6 +164,11 @@ export default function Hub({ clock }: { clock?: ClockInfo }) {
                   <span className="arbio-pill arbio-tabular">
                     <i className="bi bi-folder2-open" aria-hidden="true" /> {t.open} open
                   </span>
+                  {t.open_tasks > 0 && (
+                    <span className="arbio-pill arbio-tabular">
+                      <i className="bi bi-list-check" aria-hidden="true" /> {t.open_tasks} tasks
+                    </span>
+                  )}
                   {t.approvals > 0 && (
                     <span className="arbio-pill arbio-pill-ai">
                       <i className="bi bi-check2-circle" aria-hidden="true" /> {t.approvals} to OK

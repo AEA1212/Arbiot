@@ -40,7 +40,7 @@ Environment switches:
 |---|---|
 | `/` | Navigation hub with live counts. Every link opens in a new tab |
 | `/simulator` | Control room: clock (next event, +15 min, play), "If …" triggers, inject events, SMS outbox, reset |
-| `/team/guest_comm_de_at`, `/team/property_management_de`, `/team/property_management_at`, `/team/guest_experience`, `/team/central_ops`, `/team/finops` | One page per team with four tabs: **Cases**, **Knowledge** (entries the team maintains, AI suggestions to approve), **Data** (the team's read-only view of the database) and **Rules & settings** (rules the team owns, plus shared settings). Deep links: `#knowledge`, `#data`, `#rules` |
+| `/team/guest_comm_de_at`, `/team/property_management_de`, `/team/property_management_at`, `/team/guest_experience`, `/team/central_ops`, `/team/finops` | One page per team with up to six tabs: **Cases**, **Schedule**, **Occupancy** (flats × nights timeline where applicable), **Knowledge** (entries the team maintains, AI suggestions to approve), **Data** (the team's read-only view of the database) and **Rules & settings** (rules the team owns, plus shared settings). Deep links: `#schedule`, `#occupancy`, `#knowledge`, `#data`, `#rules` |
 | `/guest` or `/guest?r=<reservation number>` | The guest's own chat. The `r` link prefills the booking number, and each guest link keeps its own login, so several guests can be open side by side |
 
 ## Demo flow

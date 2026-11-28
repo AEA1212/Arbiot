@@ -8,6 +8,7 @@ interface Me {
   city: string
   arrival: string
   departure: string
+  language?: string
 }
 interface Msg {
   id: number
@@ -155,7 +156,11 @@ function Login({ onToken }: { onToken: (t: string) => void }) {
     }
   }
 
-  const latest = sms?.find((m) => !m.used)
+  const sentPrefix = sentTo?.replace(/\s+/g, '').slice(0, 3) ?? ''
+  const latest =
+    (sentPrefix ? sms?.find((m) => !m.used && m.to.replace(/\s+/g, '').startsWith(sentPrefix)) : undefined) ??
+    sms?.find((m) => !m.used)
+  const latestCode = latest?.text.match(/(\d{6})\b/)?.[1] ?? latest?.text.slice(-6) ?? ''
 
   return (
     <div className="d-flex flex-column gap-4 py-3 py-md-4 mx-auto" style={{ maxWidth: 560 }}>
@@ -249,7 +254,7 @@ function Login({ onToken }: { onToken: (t: string) => void }) {
                   <button
                     type="button"
                     className="btn ark-btn ark-btn-sm ark-btn-outline"
-                    onClick={() => setCode(latest.text.slice(-6))}
+                    onClick={() => setCode(latestCode)}
                   >
                     Fill code
                   </button>
@@ -342,17 +347,19 @@ function ChatView({ token, onLogout }: { token: string; onLogout: () => void }) 
           <div className="ark-meta-cell">
             <span className="ark-t-mono-11uc arbio-subtle">Check-in</span>
             <span className="ark-t-display-24 arbio-tabular">{me.arrival}</span>
-            <span className="ark-t-mono-11uc arbio-subtle">Standard from 3pm</span>
+            <span className="ark-t-mono-11uc arbio-subtle">Arrival schedule</span>
           </div>
           <div className="ark-meta-cell">
             <span className="ark-t-mono-11uc arbio-subtle">Check-out</span>
             <span className="ark-t-display-24 arbio-tabular">{me.departure}</span>
-            <span className="ark-t-mono-11uc arbio-subtle">Standard until 11am</span>
+            <span className="ark-t-mono-11uc arbio-subtle">Departure schedule</span>
           </div>
           <div className="ark-meta-cell">
             <span className="ark-t-mono-11uc arbio-subtle">Concierge</span>
             <span className="ark-t-display-24">24/7 Local Team</span>
-            <span className="ark-t-mono-11uc arbio-subtle">Instant AI + Berlin &amp; Vienna Ops</span>
+            <span className="ark-t-mono-11uc arbio-subtle">
+              Instant AI · Language {(me.language ?? 'en').toUpperCase()}
+            </span>
           </div>
         </div>
       )}
@@ -367,6 +374,14 @@ function ChatView({ token, onLogout }: { token: string; onLogout: () => void }) 
         </div>
 
         <div className="arbio-chat-messages" aria-live="polite" aria-relevant="additions">
+          {msgs && msgs.length === 0 && !sending && (
+            <div className="ark-inset my-auto mx-auto text-center d-flex flex-column gap-2" style={{ maxWidth: 420 }}>
+              <span className="ark-t-mono-11uc arbio-subtle">Arbio Concierge</span>
+              <div className="small">
+                Welcome{me ? `, ${me.first_name}` : ''}. Ask anything about check-in, Wi-Fi, amenities, or your apartment — we&apos;re here around the clock.
+              </div>
+            </div>
+          )}
           {msgs?.map((m) => (
             <div key={m.id} className={`arbio-bubble ${m.incoming ? 'arbio-bubble-guest-self' : 'arbio-bubble-reply'}`}>
               <div>{m.text}</div>
@@ -391,32 +406,40 @@ function ChatView({ token, onLogout }: { token: string; onLogout: () => void }) 
           </div>
         )}
 
-        <form onSubmit={send} className="p-3 p-md-4 border-top d-flex align-items-end gap-3" style={{ backgroundColor: 'var(--ark-background-secondary)' }}>
-          <label htmlFor="guest-chat-input" className="visually-hidden">
-            Write a message to Arbio
-          </label>
-          <textarea
-            id="guest-chat-input"
-            className="form-control arbio-autogrow"
-            value={text}
-            placeholder="Write a message… (Enter to send, Shift+Enter for new line)"
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                // IME-safe enter-to-submit (handles Safari WebKit bug 165004 via keyCode 229)
-                if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
-                e.currentTarget.form?.requestSubmit()
-              }
-            }}
-          />
-          <button
-            type="submit"
-            className="btn ark-btn ark-btn-pill ark-btn-brand flex-shrink-0"
-            disabled={sending || !text.trim()}
-          >
-            <i className="bi bi-send-fill" aria-hidden="true" /> Send
-          </button>
+        <form onSubmit={send} className="p-3 p-md-4 border-top d-flex flex-column gap-2" style={{ backgroundColor: 'var(--ark-background-secondary)' }}>
+          <div className="d-flex align-items-end gap-3">
+            <label htmlFor="guest-chat-input" className="visually-hidden">
+              Write a message to Arbio
+            </label>
+            <textarea
+              id="guest-chat-input"
+              className="form-control arbio-autogrow"
+              maxLength={4000}
+              value={text}
+              placeholder="Write a message… (Enter to send, Shift+Enter for new line)"
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  // IME-safe enter-to-submit (handles Safari WebKit bug 165004 via keyCode 229)
+                  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+                  e.currentTarget.form?.requestSubmit()
+                }
+              }}
+            />
+            <button
+              type="submit"
+              className="btn ark-btn ark-btn-pill ark-btn-brand flex-shrink-0"
+              disabled={sending || !text.trim()}
+            >
+              <i className="bi bi-send-fill" aria-hidden="true" /> Send
+            </button>
+          </div>
+          {text.length >= 3400 && (
+            <div className="ark-t-mono-11uc arbio-subtle text-end">
+              {text.length} / 4000 characters
+            </div>
+          )}
         </form>
       </section>
     </div>
