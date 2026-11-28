@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { usePoll } from './api'
+import Logo from './Logo'
 import GuestChat from './pages/GuestChat'
 import Hub from './pages/Hub'
 import Replay from './pages/Replay'
@@ -34,8 +35,8 @@ function route(path: string): Route {
 }
 
 const TITLES: Record<Route['page'], string> = {
-  hub: 'Arbio Fix Desk', guest: 'Arbio · Guest help', team: 'Team dashboard · Arbio', simulator: 'Simulator · Arbio',
-  notfound: 'Not found · Arbio',
+  hub: 'Arbiot', guest: 'Arbiot · Guest help', team: 'Team dashboard · Arbiot', simulator: 'Simulator · Arbiot',
+  notfound: 'Not found · Arbiot',
 }
 
 export default function App() {
@@ -46,7 +47,7 @@ export default function App() {
   if (r.page === 'guest') {
     return (
       <div className="guest-app">
-        <header className="guest-top"><span className="brand">arbio</span><span className="muted small">guest help</span></header>
+        <header className="guest-top"><Logo className="brand" /><span className="muted small">guest help</span></header>
         <main><GuestChat /></main>
       </div>
     )
@@ -60,7 +61,7 @@ function OpsShell({ r }: { r: Route }) {
   return (
     <>
       <header className="topbar">
-        <a className="brand" href="/" style={{ color: 'inherit', textDecoration: 'none' }}>Arbio Fix Desk</a>
+        <a className="brand" href="/" style={{ color: 'inherit', textDecoration: 'none' }}><Logo /></a>
         {label && <span className="muted">/ {label}</span>}
         <div className="clock">
           <span className="muted small">Simulated time</span>

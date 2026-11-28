@@ -20,6 +20,7 @@
   --ok-soft: #e3f4ea;
   --ai: #6941c6;
   --ai-soft: #efeafc;
+  --bot: #1f9d55;
   --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 2px 8px rgba(0, 0, 0, .04);
   color-scheme: light;
 }
@@ -47,6 +48,7 @@
     --ok-soft: #173325;
     --ai: #b9a2f5;
     --ai-soft: #2a2140;
+    --bot: #4cd48a;
     --shadow: none;
     color-scheme: dark;
   }
@@ -74,6 +76,7 @@
   --ok-soft: #173325;
   --ai: #b9a2f5;
   --ai-soft: #2a2140;
+  --bot: #4cd48a;
   --shadow: none;
   color-scheme: dark;
 }
@@ -213,7 +216,7 @@ tr.parked td, tr.skipped td { opacity: .45; }
 
 /* ---------- guest app */
 .guest-top { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
-.guest-top .brand { font-size: 20px; letter-spacing: -.02em; color: var(--accent); }
+.guest-top .brand { font-size: 20px; letter-spacing: -.02em; }
 .login-wrap { max-width: 440px; margin: 6vh auto 0; }
 
 @media (max-width: 900px) {
@@ -341,3 +344,7 @@ tr.parked td, tr.skipped td { opacity: .45; }
 .k-payment { border-left-color: var(--urgent) !important; }
 .now-line { position: relative; border-top: 2px solid var(--urgent); margin: 6px 0 2px; }
 .now-line span { position: absolute; top: -9px; right: 0; font-size: 10.5px; background: var(--panel); color: var(--urgent); padding: 0 4px; font-weight: 600; }
+
+/* ---------- Arbiot wordmark: the letters of "bot" are green */
+.logo { font-weight: 700; letter-spacing: -.01em; color: var(--text); }
+.logo em { font-style: normal; color: var(--bot); }

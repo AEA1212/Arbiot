@@ -1,4 +1,4 @@
-# Arbio Fix Desk: how to run it
+# Arbiot: how to run it
 
 A standalone guest chatbot plus team dashboards. The LLM (Gemini) solves what it safely can. Everything else becomes a
 **case** for the most relevant team, and a deterministic backend keeps the data consistent.

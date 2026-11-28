@@ -67,7 +67,7 @@ export default function TeamDashboard({ team }: { team: string }) {
   useEffect(() => {
     if (cases && cases.length && (selected === null || !cases.some((c) => c.id === selected))) setSelected(cases[0].id)
   }, [cases, selected])
-  useEffect(() => { if (current) document.title = `${current.label} · Arbio` }, [current])
+  useEffect(() => { if (current) document.title = `${current.label} · Arbiot` }, [current])
 
   if (teams && !current) return <div className="panel empty">Unknown team “{team}”. <a href="/">Back to the overview</a></div>
 

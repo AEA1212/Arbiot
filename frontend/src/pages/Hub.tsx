@@ -1,4 +1,5 @@
 import { usePoll } from '../api'
+import Logo from '../Logo'
 import type { ClockInfo } from '../App'
 import type { Team } from './TeamDashboard'
 
@@ -20,7 +21,7 @@ export default function Hub({ clock }: { clock?: ClockInfo }) {
   return (
     <div className="hub">
       <section className="hub-intro">
-        <h1>Arbio Fix Desk</h1>
+        <h1><Logo /></h1>
         <p className="muted">Every part of the system has its own link, like in real life. Guests use the chat, each team works in its own dashboard, and the simulator plays the world around them. Links open in a new tab.</p>
       </section>
 
