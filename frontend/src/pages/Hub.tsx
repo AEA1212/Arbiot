@@ -80,6 +80,14 @@ export default function Hub({ clock }: { clock?: ClockInfo }) {
               >
                 Guest Portal
               </a>
+              <a
+                className="btn ark-btn ark-btn-pill ark-btn-outline"
+                href="/demo"
+                target="_blank"
+                rel="noopener"
+              >
+                <i className="bi bi-diagram-3" aria-hidden="true" /> Watch Demo
+              </a>
             </div>
           </div>
         </div>

@@ -1664,3 +1664,78 @@ dialog::backdrop {
 .arbio-occ-pct { display: grid; place-items: center; font-size: 0.72rem; color: var(--ark-text-subtle); border-left: 1px solid var(--ark-divider); }
 .arbio-occ-pct.is-full { color: var(--ark-ok); font-weight: 600; }
 .arbio-occ-swatch { width: 22px; height: 12px; border-radius: 9999px; border: 1px solid transparent; display: inline-block; }
+
+/* ---------- demo walkthrough graph */
+.arbio-demo-graph { overflow-x: auto; }
+.arbio-demo-graph svg { display: block; width: 100%; min-width: 640px; height: auto; padding: 1.25rem 1rem 0.5rem; }
+.arbio-demo-graph text { font-family: var(--ark-font-display, inherit); fill: var(--ark-text-default); }
+.arbio-demo-graph .ttl { font-size: 16px; font-weight: 500; }
+.arbio-demo-graph .sub { font-size: 12.5px; fill: var(--ark-text-subtle); }
+.arbio-demo-graph .node rect { stroke-width: 1.5; transition: opacity 0.25s var(--ark-ease), stroke 0.25s var(--ark-ease); }
+.arbio-demo-graph .k-src rect, .arbio-demo-swatch.k-src { fill: var(--ark-background-raised); stroke: var(--ark-divider-strong); background-color: var(--ark-background-raised); border-color: var(--ark-divider-strong); }
+.arbio-demo-graph .k-ai rect, .arbio-demo-swatch.k-ai { fill: var(--ark-brand-soft); stroke: var(--ark-brand-border); background-color: var(--ark-brand-soft); border-color: var(--ark-brand-border); }
+.arbio-demo-graph .k-core rect, .arbio-demo-swatch.k-core { fill: var(--ark-medium-soft); stroke: var(--ark-medium); background-color: var(--ark-medium-soft); border-color: var(--ark-medium); }
+.arbio-demo-graph .k-human rect, .arbio-demo-swatch.k-human { fill: var(--ark-ok-soft); stroke: var(--ark-ok); background-color: var(--ark-ok-soft); border-color: var(--ark-ok); }
+.arbio-demo-graph .edge path { fill: none; stroke: var(--ark-divider-strong); stroke-width: 1.6; }
+.arbio-demo-graph .edge .lbl { fill: var(--ark-background-raised); }
+.arbio-demo-graph .edge text { font-family: var(--ark-font-mono, inherit); font-size: 11px; fill: var(--ark-text-subtle); }
+.arbio-demo-graph .ah { fill: var(--ark-divider-strong); }
+.arbio-demo-graph .ah-on { fill: var(--ark-high); }
+.arbio-demo-graph svg.is-sim .node, .arbio-demo-graph svg.is-sim .edge { opacity: 0.25; transition: opacity 0.25s var(--ark-ease); }
+.arbio-demo-graph svg.is-sim .on { opacity: 1; }
+.arbio-demo-graph svg.is-sim .node.on rect { stroke: var(--ark-high); stroke-width: 2.6; }
+.arbio-demo-graph svg.is-sim .edge.on path { stroke: var(--ark-high); stroke-width: 2.6; stroke-dasharray: 8 5; animation: arbio-demo-flow 0.9s linear infinite; }
+.arbio-demo-graph svg.is-sim .edge.on text { fill: var(--ark-high); font-weight: 600; }
+@keyframes arbio-demo-flow { to { stroke-dashoffset: -13; } }
+@media (prefers-reduced-motion: reduce) { .arbio-demo-graph svg.is-sim .edge.on path { animation: none; } }
+.arbio-demo-swatch { width: 16px; height: 11px; border-radius: 3px; border: 1.5px solid; display: inline-block; }
+.arbio-demo-pip { width: 10px; height: 10px; border-radius: 50%; border: 0; padding: 0; background-color: var(--ark-divider-strong); cursor: pointer; }
+.arbio-demo-pip.is-on { background-color: var(--ark-high); }
+.arbio-demo-pip:focus-visible { outline: 2px solid var(--ark-text-default); outline-offset: 2px; }
+
+/* ---------- demo step snapshots (window + highlights) */
+.arbio-snap-col { background-color: var(--ark-background-secondary); border-left: 1px solid var(--ark-divider); }
+@media (max-width: 991.98px) { .arbio-snap-col { border-left: 0; border-top: 1px solid var(--ark-divider); } }
+.arbio-snap { border: 1px solid var(--ark-divider-strong); border-radius: var(--ark-radius-lg); background-color: var(--ark-background-raised); overflow: hidden; box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.35); }
+.arbio-snap-chrome { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.8rem; border-bottom: 1px solid var(--ark-divider); background-color: var(--ark-background-secondary); }
+.arbio-snap-dots { display: inline-flex; gap: 5px; }
+.arbio-snap-dots i { width: 9px; height: 9px; border-radius: 50%; background-color: var(--ark-divider-strong); display: block; }
+.arbio-snap-url { flex: 1; min-width: 0; font-family: var(--ark-font-mono); font-size: 0.72rem; padding: 0.2rem 0.65rem; border-radius: 9999px; background-color: var(--ark-background-raised); border: 1px solid var(--ark-divider); color: var(--ark-text-subtle); }
+.arbio-snap-title { padding: 0.6rem 0.9rem; font-size: 0.85rem; font-weight: 500; border-bottom: 1px solid var(--ark-divider); }
+.arbio-snap-body { padding: 0.9rem; display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.85rem; }
+.arbio-snap-block { position: relative; border-radius: 10px; }
+.arbio-snap-block.is-marked { outline: 2px dashed currentColor; outline-offset: 3px; }
+.arbio-snap-block.is-marked.mk-privacy { color: var(--ark-medium); }
+.arbio-snap-block.is-marked.mk-guardrail { color: var(--ark-high); }
+.arbio-snap-block.is-marked.mk-human { color: var(--ark-ok); }
+.arbio-snap-block.is-marked.mk-ai { color: var(--ark-brand-border); }
+.arbio-snap-block.is-marked > *:not(.arbio-snap-badge) { color: var(--ark-text-default); }
+.arbio-snap-block > .arbio-snap-badge { position: absolute; top: -11px; right: -11px; z-index: 1; }
+.arbio-snap-badge { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-family: var(--ark-font-mono); font-size: 0.72rem; font-weight: 600; color: #fff; flex: none; }
+.arbio-snap-badge.mk-privacy, .arbio-snap-kind.mk-privacy { --mk: var(--ark-medium); }
+.arbio-snap-badge.mk-guardrail, .arbio-snap-kind.mk-guardrail { --mk: var(--ark-high); }
+.arbio-snap-badge.mk-human, .arbio-snap-kind.mk-human { --mk: var(--ark-ok); }
+.arbio-snap-badge.mk-ai, .arbio-snap-kind.mk-ai { --mk: var(--ark-dark-100); }
+.arbio-snap-badge { background-color: var(--mk); }
+.arbio-snap-badge.mk-ai { background-color: var(--ark-brand); color: var(--ark-dark-100); }
+.arbio-snap-kind { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--ark-font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mk); }
+.arbio-snap-kind.mk-ai { color: var(--ark-text-default); }
+.arbio-snap-marks { border-top: 1px solid var(--ark-divider); padding: 0.8rem 0.9rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.arbio-snap-mark { display: flex; gap: 0.6rem; align-items: flex-start; }
+.snap-meta { font-family: var(--ark-font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ark-text-subtle); }
+.snap-msg { max-width: 88%; padding: 0.5rem 0.7rem; border-radius: 12px; background-color: var(--ark-background-secondary); }
+.snap-msg.from-guest { align-self: flex-start; background-color: var(--ark-ok-soft); }
+.snap-msg.from-ai { align-self: flex-end; background-color: var(--ark-brand-soft); }
+.snap-msg.from-team { align-self: flex-end; background-color: var(--ark-medium-soft); }
+.snap-card, .snap-approval { padding: 0.6rem 0.75rem; border: 1px solid var(--ark-divider-medium); background-color: var(--ark-background-raised); }
+.snap-approval { background-color: var(--ark-brand-soft); border-color: var(--ark-brand-border); display: flex; flex-direction: column; gap: 0.2rem; }
+.snap-draft { font-size: 0.8rem; padding: 0.4rem 0.55rem; border-radius: 8px; background-color: var(--ark-background-raised); border: 1px solid var(--ark-divider); }
+.snap-fakebtn { font-family: var(--ark-font-mono); font-size: 0.66rem; text-transform: uppercase; padding: 0.15rem 0.6rem; border-radius: 9999px; border: 1px solid var(--ark-divider-strong); }
+.snap-fakebtn.is-primary { background-color: var(--ark-background-inverse); color: var(--ark-text-inverse); border-color: var(--ark-background-inverse); }
+.snap-row { display: flex; gap: 0.55rem; align-items: flex-start; padding: 0.4rem 0.55rem; }
+.snap-mono { font-family: var(--ark-font-mono); font-size: 0.75rem; background-color: var(--ark-background-secondary); }
+.snap-note { font-size: 0.8rem; background-color: var(--ark-background-secondary); }
+.snap-call { background-color: var(--ark-high-soft); color: var(--ark-high); }
+.arbio-snap-block.snap-call.is-marked > span { color: var(--ark-high); }
+.snap-check { display: inline-flex; align-items: center; gap: 0.2rem; font-family: var(--ark-font-mono); font-size: 0.7rem; text-transform: uppercase; padding: 0.1rem 0.5rem; border-radius: 9999px; background-color: var(--ark-ok-soft); color: var(--ark-ok); }
+.arbio-redact { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.45rem; border-radius: 6px; font-family: var(--ark-font-mono); font-size: 0.72rem; background-color: var(--ark-background-inverse); color: var(--ark-text-inverse); vertical-align: 1px; }

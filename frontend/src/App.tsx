@@ -4,6 +4,7 @@ import Logo from './Logo'
 import BrandLogo from './components/BrandLogo'
 import ThemeToggle from './components/ThemeToggle'
 import GuestChat from './pages/GuestChat'
+import Demo from './pages/Demo'
 import Hub from './pages/Hub'
 import Replay from './pages/Replay'
 import TeamDashboard from './pages/TeamDashboard'
@@ -23,6 +24,7 @@ type Route =
   | { page: 'guest' }
   | { page: 'team'; team: string }
   | { page: 'simulator' }
+  | { page: 'demo' }
   | { page: 'notfound' }
 
 /** Each part of the system lives at its own URL (the backend serves index.html for every non-API path). */
@@ -31,6 +33,7 @@ function route(path: string): Route {
   if (p === '/') return { page: 'hub' }
   if (p === '/guest') return { page: 'guest' }
   if (p === '/simulator') return { page: 'simulator' }
+  if (p === '/demo') return { page: 'demo' }
   const m = p.match(/^\/team\/([a-z_]+)$/)
   if (m) return { page: 'team', team: m[1] }
   return { page: 'notfound' }
@@ -41,6 +44,7 @@ const TITLES: Record<Route['page'], string> = {
   guest: 'Your Stay · Arbiot',
   team: 'Team Workspace · Arbiot',
   simulator: 'World Simulator · Arbiot',
+  demo: 'Demo · Arbiot',
   notfound: 'Not found · Arbiot',
 }
 
@@ -89,7 +93,7 @@ export default function App() {
 
 function OpsShell({ r }: { r: Route }) {
   const [clock, reloadClock] = usePoll<ClockInfo>('/api/clock', 1500)
-  const routeLabel = r.page === 'team' ? 'Team Workspace' : r.page === 'simulator' ? 'World Simulator' : ''
+  const routeLabel = r.page === 'team' ? 'Team Workspace' : r.page === 'simulator' ? 'World Simulator' : r.page === 'demo' ? 'Demo' : ''
 
   return (
     <div className="min-vh-100 d-flex flex-column">
@@ -154,7 +158,7 @@ function OpsShell({ r }: { r: Route }) {
 
       <main
         className={
-          r.page === 'hub'
+          r.page === 'hub' || r.page === 'demo'
             ? 'ark-editorial-shell flex-grow-1'
             : r.page === 'team'
               ? 'ark-page-shell ark-page-shell--workspace flex-grow-1'
@@ -164,6 +168,7 @@ function OpsShell({ r }: { r: Route }) {
         {r.page === 'hub' && <Hub clock={clock} />}
         {r.page === 'team' && <TeamDashboard team={r.team} />}
         {r.page === 'simulator' && <Replay clock={clock} reloadClock={reloadClock} />}
+        {r.page === 'demo' && <Demo />}
         {r.page === 'notfound' && (
           <div className="ark-card my-4">
             <div className="ark-card__body p-5 text-center d-flex flex-column align-items-center gap-3">
