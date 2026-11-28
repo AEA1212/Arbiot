@@ -36,7 +36,13 @@ export async function api<T = unknown>(
  * Poll a GET endpoint with AbortController race protection and tab-visibility awareness.
  * Returns [data, reload, error].
  */
-export function usePoll<T>(path: string | null, intervalMs = 2500, token?: string): [T | undefined, () => void, string | undefined] {
+export function usePoll<T>(
+  path: string | null,
+  intervalMs = 2500,
+  token?: string,
+  /** keep polling while the tab is hidden (e.g. alerts that should still make a sound) */
+  pollHidden = false,
+): [T | undefined, () => void, string | undefined] {
   const [data, setData] = useState<T>()
   const [error, setError] = useState<string>()
   const alive = useRef(true)
@@ -69,7 +75,7 @@ export function usePoll<T>(path: string | null, intervalMs = 2500, token?: strin
     load()
 
     const tick = () => {
-      if (!document.hidden) load()
+      if (pollHidden || !document.hidden) load()
     }
     const onVisibility = () => {
       if (!document.hidden) load()
@@ -85,7 +91,7 @@ export function usePoll<T>(path: string | null, intervalMs = 2500, token?: strin
       window.clearInterval(id)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [load, intervalMs])
+  }, [load, intervalMs, pollHidden])
 
   return [data, load, error]
 }

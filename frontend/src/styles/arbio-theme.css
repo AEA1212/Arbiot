@@ -1739,3 +1739,6 @@ dialog::backdrop {
 .arbio-snap-block.snap-call.is-marked > span { color: var(--ark-high); }
 .snap-check { display: inline-flex; align-items: center; gap: 0.2rem; font-family: var(--ark-font-mono); font-size: 0.7rem; text-transform: uppercase; padding: 0.1rem 0.5rem; border-radius: 9999px; background-color: var(--ark-ok-soft); color: var(--ark-ok); }
 .arbio-redact { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.45rem; border-radius: 6px; font-family: var(--ark-font-mono); font-size: 0.72rem; background-color: var(--ark-background-inverse); color: var(--ark-text-inverse); vertical-align: 1px; }
+
+/* ---------- alert sound toggle */
+.arbio-sound-on { border-color: var(--ark-ok) !important; color: var(--ark-ok) !important; }

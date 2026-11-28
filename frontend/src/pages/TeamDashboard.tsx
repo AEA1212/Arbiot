@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, getActor, setActorName, TEAM_SHORT, usePoll } from '../api'
 import { useToast } from '../components/ToastContext'
+import { playAlert, unlockAudio, useSoundSetting } from '../lib/sound'
 import { TeamData, TeamKnowledge, TeamOccupancy, TeamRules, TeamSchedule } from './TeamTools'
 
 interface TeamNotification {
@@ -146,7 +147,10 @@ export default function TeamDashboard({ team }: { team: string }) {
   const [includeClosed, setIncludeClosed] = useState(false)
   const [teams, reloadTeams] = usePoll<Team[]>('/api/teams', 3000)
   const [cases, reloadCases] = usePoll<CaseRow[]>(`/api/teams/${team}/cases${includeClosed ? '?include_closed=true' : ''}`, 3000)
-  const [notifications] = usePoll<TeamNotification[]>(`/api/notifications?team=${team}&limit=30`, 4000)
+  const [notifications] = usePoll<TeamNotification[]>(`/api/notifications?team=${team}&limit=30`, 4000, undefined, true)
+  const [muted, setMuted] = useSoundSetting()
+  const [soundBlocked, setSoundBlocked] = useState(false)
+  const seenAlerts = useRef<Set<number> | null>(null)
   const [selected, setSelected] = useState<number | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [actor, setActor] = useState(getActor())
@@ -199,7 +203,22 @@ export default function TeamDashboard({ team }: { team: string }) {
   useEffect(() => {
     setSelected(null)
     setIncludeClosed(false)
+    seenAlerts.current = null
   }, [team])
+
+  // sound for alerts that arrive while the dashboard is open (never for the history already there)
+  useEffect(() => {
+    if (!notifications) return
+    if (seenAlerts.current === null) {
+      seenAlerts.current = new Set(notifications.map((n) => n.id))
+      return
+    }
+    const fresh = notifications.filter((n) => !seenAlerts.current!.has(n.id))
+    fresh.forEach((n) => seenAlerts.current!.add(n.id))
+    if (fresh.length === 0 || muted) return
+    const urgent = fresh.some((n) => n.channel === 'phone' || /urgent|overdue|call/i.test(n.text))
+    setSoundBlocked(!playAlert(urgent ? 'urgent' : 'normal'))
+  }, [notifications, muted])
 
   useEffect(() => {
     if (!cases) return
@@ -265,6 +284,27 @@ export default function TeamDashboard({ team }: { team: string }) {
         </div>
 
         <div className="d-flex flex-wrap align-items-center gap-3">
+          <button
+            type="button"
+            className={`btn ark-btn ark-btn-sm ark-btn-pill ${muted ? 'ark-btn-outline' : 'ark-btn-outline arbio-sound-on'}`}
+            aria-pressed={!muted}
+            title={muted ? 'Alert sounds are off' : 'Alert sounds are on'}
+            onClick={() => {
+              unlockAudio()
+              const next = !muted
+              setMuted(next)
+              if (!next) setSoundBlocked(!playAlert('normal'))  // short preview when turning sound on
+            }}
+          >
+            <i className={`bi ${muted ? 'bi-volume-mute' : 'bi-volume-up'}`} aria-hidden="true" />
+            <span>{muted ? 'Muted' : 'Sound on'}</span>
+          </button>
+          {soundBlocked && !muted && (
+            <button type="button" className="btn ark-btn ark-btn-sm ark-btn-pill ark-btn-brand"
+              onClick={() => { unlockAudio(); setSoundBlocked(!playAlert('normal')) }}>
+              Click to allow sound
+            </button>
+          )}
           <button
             type="button"
             className="btn ark-btn ark-btn-sm ark-btn-pill ark-btn-outline"
