@@ -352,3 +352,91 @@ def team_schedule(team: str, start: str | None = None, days: int = 7, s: Session
         out_days.append({"date": d.isoformat(), "label": d.strftime("%a %d.%m."), "is_today": d == now.date(),
                          "open_hours": open_hours, "shifts": shifts, "items": day_items})
     return {"now": now.strftime("%Y-%m-%dT%H:%M"), "start": first.isoformat(), "days": out_days}
+
+
+# ------------------------------------------------------------------ occupancy (flats × nights)
+OCCUPANCY_TEAMS = [GC, CO, FIN] + PM   # Property Management sees its own city only
+INACTIVE = ("cancelled", "expired", "no_show")
+
+
+@router.get("/teams/{team}/occupancy")
+def team_occupancy(team: str, start: str | None = None, days: int = 14, s: Session = Depends(get_session)):
+    """Which flat is occupied which night, by whom; double bookings, same-day turnovers and broken equipment."""
+    from datetime import date
+    _team(team)
+    if team not in OCCUPANCY_TEAMS:
+        raise HTTPException(403, "This team has no occupancy view")
+    now = clock.now(s)
+    first = date.fromisoformat(start) if start else now.date()
+    days = max(7, min(days, 31))
+    last = first + timedelta(days=days)
+    city = _city_of_team(team)
+    dates = [first + timedelta(days=i) for i in range(days)]
+
+    flats, per_night = [], [0] * days
+    totals = {"arrivals_today": 0, "departures_today": 0, "double_bookings": 0, "tight_turnovers": 0}
+    for u in sorted(s.exec(select(Node).where(Node.layer == "unit")).all(), key=lambda n: (n.city or "", n.name or "")):
+        if city and u.city != city:
+            continue
+        res = [r for r in s.exec(select(Reservation).where(Reservation.unit_id == u.resource_id)).all()
+               if r.state not in INACTIVE]
+        stays = []
+        for r in sorted(res, key=lambda r: r.arrival):
+            a, d = r.arrival.date(), r.departure.date()
+            if a == now.date():
+                totals["arrivals_today"] += 1
+            if d == now.date():
+                totals["departures_today"] += 1
+            if d <= first or a >= last:
+                continue
+            overlap = any(o is not r and o.arrival < r.departure and r.arrival < o.departure for o in res)
+            g = r.doc.get("guest") or {}
+            stays.append({
+                "reservation_id": r.resource_id, "guest": r.guest_name, "from": max(0, (a - first).days),
+                "to": min(days, (d - first).days), "starts_before": a < first, "ends_after": d > last,
+                "arrival": human(r.arrival), "departure": human(r.departure), "state": r.state,
+                "payment": r.payment_state, "channel": r.channel, "overlap": overlap,
+                "guests": (g.get("composition") or {}).get("numberOfGuests"),
+                "in_house": r.arrival <= now < r.departure,
+            })
+        # lanes: overlapping stays (double bookings) go on separate rows
+        lane_end: list[int] = []
+        for st in stays:
+            for i, end in enumerate(lane_end):
+                if st["from"] >= end:
+                    st["lane"] = i
+                    lane_end[i] = st["to"]
+                    break
+            else:
+                st["lane"] = len(lane_end)
+                lane_end.append(st["to"])
+        nights = [False] * days
+        for st in stays:
+            for i in range(st["from"], st["to"]):
+                nights[i] = True
+        for i, occ in enumerate(nights):
+            per_night[i] += occ
+        # same-day turnovers: someone leaves and someone arrives on the same day
+        turnovers = []
+        for r in res:
+            for o in res:
+                if o is not r and r.departure.date() == o.arrival.date() and first <= o.arrival.date() < last:
+                    turnovers.append({"day": (o.arrival.date() - first).days, "out": r.departure.strftime("%H:%M"),
+                                      "in": o.arrival.strftime("%H:%M")})
+        totals["tight_turnovers"] += len(turnovers)
+        totals["double_bookings"] += sum(1 for st in stays if st["overlap"]) // 2
+        broken = [a.get("name") for a in u.doc.get("equipmentAndAmenities") or [] if a.get("status") not in (None, "operational")]
+        flats.append({"id": u.resource_id, "name": u.name, "city": u.city, "max_guests": u.doc.get("maxOccupancy"),
+                      "lanes": max(1, len(lane_end)), "stays": stays, "turnovers": turnovers, "broken": broken,
+                      "occupied_nights": sum(nights)})
+    n = len(flats) or 1
+    tonight = (now.date() - first).days
+    return {
+        "now": now.strftime("%Y-%m-%dT%H:%M"), "start": first.isoformat(), "days": days,
+        "dates": [{"date": d.isoformat(), "dow": d.strftime("%a"), "day": d.strftime("%d.%m."), "weekend": d.weekday() >= 5,
+                   "is_today": d == now.date()} for d in dates],
+        "per_night_pct": [round(100 * x / n) for x in per_night],
+        "flats": flats, "color_by": "payment" if team == FIN else "state",
+        "summary": {**totals, "flats": len(flats), "occupancy_pct": round(100 * sum(per_night) / (n * days)),
+                    "tonight": per_night[tonight] if 0 <= tonight < days else None},
+    }

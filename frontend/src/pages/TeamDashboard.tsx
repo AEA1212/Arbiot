@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, getActor, setActorName, TEAM_SHORT, usePoll } from '../api'
-import { TeamData, TeamKnowledge, TeamRules, TeamSchedule } from './TeamTools'
+import { TeamData, TeamKnowledge, TeamOccupancy, TeamRules, TeamSchedule } from './TeamTools'
 
 export interface Team {
   key: string
@@ -15,6 +15,7 @@ export interface Team {
   oncall: string | null
   oncall_note?: string
   knowledge_review?: number
+  has_occupancy?: boolean
 }
 
 interface CaseRow {
@@ -99,11 +100,12 @@ const STATUS_LABEL: Record<string, string> = {
 }
 
 type Filter = 'all' | 'ok' | 'overdue'
-type TabKey = 'cases' | 'schedule' | 'knowledge' | 'data' | 'rules'
+type TabKey = 'cases' | 'schedule' | 'occupancy' | 'knowledge' | 'data' | 'rules'
 
 const TABS: { key: TabKey; label: string; icon: string }[] = [
   { key: 'cases', label: 'Cases', icon: 'bi-inbox' },
   { key: 'schedule', label: 'Schedule', icon: 'bi-calendar3' },
+  { key: 'occupancy', label: 'Occupancy', icon: 'bi-building' },
   { key: 'knowledge', label: 'Knowledge', icon: 'bi-book' },
   { key: 'data', label: 'Data', icon: 'bi-table' },
   { key: 'rules', label: 'Rules & settings', icon: 'bi-sliders' },
@@ -252,7 +254,7 @@ export default function TeamDashboard({ team }: { team: string }) {
         aria-label="Team tools"
         {...({ focusgroup: 'tablist nomemory' } as Record<string, string>)}
       >
-        {TABS.map((t) => {
+        {TABS.filter((t) => t.key !== 'occupancy' || current?.has_occupancy).map((t) => {
           const isSelected = tab === t.key
           return (
             <button
@@ -289,6 +291,13 @@ export default function TeamDashboard({ team }: { team: string }) {
               openTab('cases')
             }}
           />
+        </div>
+      )}
+      {tab === 'occupancy' && (
+        <div role="tabpanel" aria-labelledby="team-tab-occupancy" className="overflow-auto p-4">
+          {current && !current.has_occupancy
+            ? <div className="small arbio-subtle">This team has no occupancy view.</div>
+            : <TeamOccupancy team={team} />}
         </div>
       )}
       {tab === 'knowledge' && (

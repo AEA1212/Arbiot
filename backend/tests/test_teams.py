@@ -63,3 +63,16 @@ def test_schedule_shows_shifts_and_team_items(s):
     assert all("Hofgarten" not in i["detail"] for i in sat["items"])   # Berlin team: Berlin flats only
     gc = team_tools.team_schedule("guest_comm_de_at", "2026-11-28", 1, s)["days"][0]
     assert [sh["person"] for sh in gc["shifts"]][:3] == ["Marek Nowak", "Lena Hartmann", "Tomás Ribeiro"]
+
+
+def test_occupancy_per_team(s):
+    de = team_tools.team_occupancy("property_management_de", "2026-11-28", 14, s)
+    assert {f["city"] for f in de["flats"]} == {"Berlin"}
+    kb = next(f for f in de["flats"] if f["name"] == "Kanalblick Work and Stay")
+    assert kb["lanes"] == 2 and sum(st["overlap"] for st in kb["stays"]) == 2     # S08 double booking on two rows
+    assert de["summary"]["double_bookings"] >= 1
+    loft = next(f for f in de["flats"] if f["name"] == "Kanalblick Loft")
+    assert any(t["day"] == 0 for t in loft["turnovers"])                          # Tobias out, Carlos in on Saturday
+    assert team_tools.team_occupancy("finops", "2026-11-28", 14, s)["color_by"] == "payment"
+    with pytest.raises(HTTPException):
+        team_tools.team_occupancy("guest_experience", None, 14, s)

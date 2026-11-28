@@ -1566,3 +1566,48 @@ dialog::backdrop {
     border-block-end: 3px solid Highlight;
   }
 }
+
+/* ---------- occupancy: flats × nights */
+.arbio-occ-wrap { overflow-x: auto; border: 1px solid var(--ark-divider-medium); border-radius: var(--ark-radius-lg); background-color: var(--ark-background-raised); }
+.arbio-occ { display: grid; grid-auto-rows: minmax(34px, auto); min-width: 900px; position: relative; }
+.arbio-occ-corner, .arbio-occ-flat {
+  grid-column: 1; position: sticky; left: 0; z-index: 2; background-color: var(--ark-background-raised);
+  border-right: 1px solid var(--ark-divider-medium); border-bottom: 1px solid var(--ark-divider);
+  padding: 0.45rem 0.75rem; display: flex; flex-direction: column; justify-content: center; min-width: 0;
+}
+.arbio-occ-corner { grid-row: 1; }
+.arbio-occ-date {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.35rem 0;
+  border-bottom: 1px solid var(--ark-divider-medium); font-size: 0.72rem; color: var(--ark-text-subtle);
+}
+.arbio-occ-date b { color: var(--ark-text-default); font-weight: 500; }
+.arbio-occ-date.is-today { background-color: var(--ark-brand-soft); }
+.arbio-occ-cell { border-bottom: 1px solid var(--ark-divider); border-left: 1px solid var(--ark-divider); }
+.arbio-occ-cell.is-weekend, .arbio-occ-date.is-weekend { background-color: var(--ark-background-secondary); }
+.arbio-occ-cell.is-today { background-color: color-mix(in oklab, var(--ark-brand) 18%, transparent); }
+.arbio-occ-stay {
+  z-index: 1; align-self: center; margin: 4px 3px; height: 26px; display: flex; align-items: center; min-width: 0;
+  padding: 0 0.55rem; border-radius: 9999px; border: 1px solid transparent; font-size: 0.78rem; text-align: left;
+  cursor: pointer; transition: transform 0.12s var(--ark-ease), box-shadow 0.12s var(--ark-ease);
+}
+.arbio-occ-stay:hover, .arbio-occ-stay.is-picked { box-shadow: 0 0 0 2px var(--ark-text-default); }
+.arbio-occ-stay:focus-visible { outline: 2px solid var(--ark-text-default); outline-offset: 2px; }
+.arbio-occ-stay.cut-start { border-top-left-radius: 3px; border-bottom-left-radius: 3px; margin-left: 0; }
+.arbio-occ-stay.cut-end { border-top-right-radius: 3px; border-bottom-right-radius: 3px; margin-right: 0; }
+.is-inhouse { background-color: var(--ark-ok-soft); color: var(--ark-ok); border-color: color-mix(in oklab, var(--ark-ok) 35%, transparent); }
+.is-upcoming { background-color: var(--ark-medium-soft); color: var(--ark-medium); border-color: color-mix(in oklab, var(--ark-medium) 35%, transparent); }
+.is-past { background-color: var(--ark-background-secondary); color: var(--ark-text-subtle); border-color: var(--ark-divider-medium); }
+.is-paid { background-color: var(--ark-ok-soft); color: var(--ark-ok); border-color: color-mix(in oklab, var(--ark-ok) 35%, transparent); }
+.is-unpaid { background-color: var(--ark-high-soft); color: var(--ark-high); border-color: color-mix(in oklab, var(--ark-high) 35%, transparent); }
+.is-failed, .is-overlap {
+  background-color: var(--ark-urgent-soft); color: var(--ark-urgent); border-color: var(--ark-urgent);
+}
+.is-overlap { background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--ark-urgent) 14%, transparent) 6px 12px); }
+.arbio-occ-turn {
+  z-index: 2; align-self: start; justify-self: start; margin: -1px 0 0 -8px; width: 16px; height: 16px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 9px; background-color: var(--ark-high); color: var(--ark-background-raised);
+}
+.arbio-occ-foot { border-bottom: 0; }
+.arbio-occ-pct { display: grid; place-items: center; font-size: 0.72rem; color: var(--ark-text-subtle); border-left: 1px solid var(--ark-divider); }
+.arbio-occ-pct.is-full { color: var(--ark-ok); font-weight: 600; }
+.arbio-occ-swatch { width: 22px; height: 12px; border-radius: 9999px; border: 1px solid transparent; display: inline-block; }

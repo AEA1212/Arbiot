@@ -795,3 +795,144 @@ export function TeamSchedule({ team, onOpenCase }: { team: string; onOpenCase: (
     </div>
   )
 }
+
+/* ------------------------------------------------------------------ occupancy */
+interface Stay {
+  reservation_id: string; guest: string; from: number; to: number; starts_before: boolean; ends_after: boolean
+  arrival: string; departure: string; state: string; payment: string | null; channel: string; overlap: boolean
+  guests: number | null; in_house: boolean; lane: number
+}
+interface FlatRow {
+  id: string; name: string; city: string; max_guests: number | null; lanes: number; stays: Stay[]
+  turnovers: { day: number; out: string; in: string }[]; broken: string[]; occupied_nights: number
+}
+interface Occupancy {
+  now: string; start: string; days: number
+  dates: { date: string; dow: string; day: string; weekend: boolean; is_today: boolean }[]
+  per_night_pct: number[]; flats: FlatRow[]; color_by: 'state' | 'payment'
+  summary: { flats: number; occupancy_pct: number; tonight: number | null; arrivals_today: number; departures_today: number; double_bookings: number; tight_turnovers: number }
+}
+
+function stayClass(st: Stay, by: 'state' | 'payment'): string {
+  if (st.overlap) return 'is-overlap'
+  if (by === 'payment') {
+    if (st.payment === 'paid') return 'is-paid'
+    if (st.payment && /failed|invalid/.test(st.payment)) return 'is-failed'
+    return 'is-unpaid'
+  }
+  if (st.in_house) return 'is-inhouse'
+  if (['post_checkout', 'completed'].includes(st.state)) return 'is-past'
+  return 'is-upcoming'
+}
+
+export function TeamOccupancy({ team }: { team: string }) {
+  const [start, setStart] = useState<string | null>(null)
+  const [data] = usePoll<Occupancy>(`/api/teams/${team}/occupancy${start ? `?start=${start}` : ''}`, 6000)
+  const [picked, setPicked] = useState<{ flat: string; stay: Stay } | null>(null)
+
+  useEffect(() => { setStart(null); setPicked(null) }, [team])
+  if (!data) return <div className="p-4 text-center small arbio-subtle">Loading occupancy…</div>
+
+  const sm = data.summary
+  const cols = `minmax(170px, 210px) repeat(${data.days}, minmax(44px, 1fr))`
+  let row = 2 // row 1 is the date header
+  const legend = data.color_by === 'payment'
+    ? [['is-paid', 'Paid'], ['is-unpaid', 'Not fully paid'], ['is-failed', 'Payment failed'], ['is-overlap', 'Double booking']]
+    : [['is-inhouse', 'Guest in the flat'], ['is-upcoming', 'Booked'], ['is-past', 'Checked out'], ['is-overlap', 'Double booking']]
+
+  return (
+    <div className="d-flex flex-column gap-4">
+      <div className="d-flex flex-wrap align-items-center gap-3">
+        <div className="d-inline-flex flex-wrap gap-2" role="group" aria-label="Date navigation">
+          <button type="button" className="btn ark-btn ark-btn-sm ark-btn-outline" onClick={() => setStart(addIsoDays(data.start, -7))}>← 1 week</button>
+          <button type="button" className="btn ark-btn ark-btn-sm ark-btn-outline" disabled={start === null} onClick={() => setStart(null)}>Today</button>
+          <button type="button" className="btn ark-btn ark-btn-sm ark-btn-outline" onClick={() => setStart(addIsoDays(data.start, 7))}>1 week →</button>
+        </div>
+        <span className="ark-t-mono-11uc arbio-subtle">
+          {data.dates[0]?.day} – {data.dates[data.dates.length - 1]?.day} · {sm.flats} flats
+        </span>
+        <div className="ms-auto d-flex flex-wrap gap-2">
+          <span className="arbio-pill">{sm.occupancy_pct}% occupied</span>
+          {sm.tonight !== null && <span className="arbio-pill arbio-pill-ok">tonight {sm.tonight}/{sm.flats}</span>}
+          <span className="arbio-pill">{sm.arrivals_today} arriving today</span>
+          <span className="arbio-pill">{sm.departures_today} leaving today</span>
+          {sm.tight_turnovers > 0 && <span className="arbio-pill arbio-pill-high">{sm.tight_turnovers} same-day turnovers</span>}
+          {sm.double_bookings > 0 && <span className="arbio-pill arbio-pill-urgent"><i className="bi bi-exclamation-triangle-fill" aria-hidden="true" /> {sm.double_bookings} double booking{sm.double_bookings > 1 ? 's' : ''}</span>}
+        </div>
+      </div>
+
+      <div className="arbio-occ-wrap">
+        <div className="arbio-occ" style={{ gridTemplateColumns: cols }}>
+          <div className="arbio-occ-corner ark-t-mono-11uc arbio-subtle">Flat</div>
+          {data.dates.map((d, i) => (
+            <div key={d.date} className={`arbio-occ-date ${d.weekend ? 'is-weekend' : ''} ${d.is_today ? 'is-today' : ''}`} style={{ gridColumn: i + 2, gridRow: 1 }}>
+              <span>{d.dow}</span><b className="arbio-tabular">{d.day}</b>
+            </div>
+          ))}
+
+          {data.flats.map((f) => {
+            const r = row
+            row += f.lanes
+            return [
+              <div key={`${f.id}-name`} className="arbio-occ-flat" style={{ gridRow: `${r} / span ${f.lanes}` }}>
+                <span className="fw-medium">{f.name}</span>
+                <span className="ark-t-mono-11uc arbio-subtle">{f.city} · max {f.max_guests ?? '?'} · {f.occupied_nights}/{data.days} nights</span>
+                {f.broken.length > 0 && <span className="arbio-pill arbio-pill-high mt-1"><i className="bi bi-tools" aria-hidden="true" /> {f.broken.join(', ')}</span>}
+              </div>,
+              ...data.dates.map((d, i) => (
+                <div key={`${f.id}-bg-${i}`} className={`arbio-occ-cell ${d.weekend ? 'is-weekend' : ''} ${d.is_today ? 'is-today' : ''}`}
+                  style={{ gridColumn: i + 2, gridRow: `${r} / span ${f.lanes}` }} />
+              )),
+              ...f.turnovers.map((t, k) => (
+                <span key={`${f.id}-to-${k}`} className="arbio-occ-turn" style={{ gridColumn: t.day + 2, gridRow: r }}
+                  title={`Same-day turnover: out ${t.out}, in ${t.in}`} aria-label={`Same-day turnover, out ${t.out}, in ${t.in}`}>
+                  <i className="bi bi-arrow-left-right" aria-hidden="true" />
+                </span>
+              )),
+              ...f.stays.filter((st) => st.to > st.from).map((st) => (
+                <button key={`${f.id}-${st.reservation_id}`} type="button"
+                  className={`arbio-occ-stay ${stayClass(st, data.color_by)} ${st.starts_before ? 'cut-start' : ''} ${st.ends_after ? 'cut-end' : ''} ${picked?.stay.reservation_id === st.reservation_id ? 'is-picked' : ''}`}
+                  style={{ gridColumn: `${st.from + 2} / ${st.to + 2}`, gridRow: r + st.lane }}
+                  title={`${st.guest} · ${st.arrival} → ${st.departure}`}
+                  onClick={() => setPicked({ flat: f.name, stay: st })}>
+                  {st.overlap && <i className="bi bi-exclamation-triangle-fill me-1" aria-hidden="true" />}
+                  <span className="text-truncate">{st.guest}</span>
+                </button>
+              )),
+            ]
+          })}
+
+          <div className="arbio-occ-flat arbio-occ-foot ark-t-mono-11uc arbio-subtle" style={{ gridRow: row }}>Occupied</div>
+          {data.per_night_pct.map((p, i) => (
+            <div key={`pct-${i}`} className={`arbio-occ-pct arbio-tabular ${p >= 90 ? 'is-full' : ''}`} style={{ gridColumn: i + 2, gridRow: row }}>{p}%</div>
+          ))}
+        </div>
+      </div>
+
+      <div className="d-flex flex-wrap align-items-start gap-4">
+        <div className="d-flex flex-wrap gap-3 small arbio-subtle">
+          {legend.map(([cls, label]) => (
+            <span key={cls} className="d-inline-flex align-items-center gap-2"><span className={`arbio-occ-swatch ${cls}`} />{label}</span>
+          ))}
+          <span className="d-inline-flex align-items-center gap-2"><i className="bi bi-arrow-left-right" aria-hidden="true" />Same-day turnover</span>
+        </div>
+        {picked && (
+          <div className="ark-card ms-auto" style={{ minWidth: 280 }}>
+            <div className="p-3 d-flex flex-column gap-1 small">
+              <div className="d-flex justify-content-between gap-2">
+                <span className="fw-medium">{picked.stay.guest}</span>
+                <button type="button" className="btn-close btn-sm" aria-label="Close" onClick={() => setPicked(null)} />
+              </div>
+              <span>{picked.flat}</span>
+              <span className="arbio-tabular">{picked.stay.arrival} → {picked.stay.departure}</span>
+              <span className="arbio-subtle">
+                {picked.stay.guests ? `${picked.stay.guests} guest${picked.stay.guests === 1 ? '' : 's'} · ` : ''}{picked.stay.channel} · {picked.stay.state.split('_').join(' ')} · payment {picked.stay.payment?.split('_').join(' ') ?? '–'}
+              </span>
+              {picked.stay.overlap && <span className="arbio-pill arbio-pill-urgent mt-1">Overlaps another booking</span>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

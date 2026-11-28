@@ -74,6 +74,8 @@ def teams(s: Session = Depends(get_session)):
             "open_tasks": len(s.exec(select(Task).where(Task.team == key, Task.status != "done")).all()),
             "is_open": routing.is_open(key, now), "on_duty": routing.on_duty(key, now),
             "oncall": t.get("oncall"), "oncall_note": t.get("oncall_note"),
+            "has_occupancy": key in ("guest_comm_de_at", "central_ops", "finops", "property_management_de",
+                                     "property_management_at"),
             "knowledge_review": sum(1 for k in kn if key in (k.owner_teams or [])
                                     and (k.state == "disputed" or (k.state == "active" and k.expires_at <= now) or k.state == "expired")),
         })
