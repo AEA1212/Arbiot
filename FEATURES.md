@@ -1,6 +1,6 @@
 # What Arbiot can do
 
-This page walks through Arbiot as each person sees it: the guest, the teams, the cleaners and technicians, and the person running the demo. To install and start it, see [RUNNING.md](RUNNING.md).
+This page walks through Arbiot as each person sees it: the guest, the teams, the cleaners and technicians, and the person running the demo. Try it live at [arbiot.web.app](https://arbiot.web.app/), or run it yourself with [RUNNING.md](RUNNING.md).
 
 ## Contents
 

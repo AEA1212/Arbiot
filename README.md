@@ -4,6 +4,8 @@
 
 Guests chat with an AI assistant that solves what it safely can. Everything else becomes a **case** for the right team, and the backend chases each case until the fix is confirmed and the guest has been told.
 
+**Try it live: [arbiot.web.app](https://arbiot.web.app/)**. No setup needed. The hub links to the simulator, the guest chats, every team dashboard and the partner portal.
+
 ## How it works
 
 <p align="center">
@@ -19,7 +21,9 @@ Guests chat with an AI assistant that solves what it safely can. Everything else
 
 The full feature tour, for guests, teams, partners and the demo, is in [FEATURES.md](FEATURES.md).
 
-## Run
+## Run locally
+
+Only needed if you want to change the code; otherwise use [arbiot.web.app](https://arbiot.web.app/).
 
 ```bash
 cp .env.example .env          # add your GEMINI_API_KEY

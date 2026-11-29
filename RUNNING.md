@@ -3,6 +3,8 @@
 A standalone guest chatbot plus team dashboards. The LLM (Gemini) solves what it safely can. Everything else becomes a
 **case** for the most relevant team, and a deterministic backend keeps the data consistent.
 
+The live version runs at **https://arbiot.web.app/**. You only need the steps below to run it on your own machine.
+
 ## Setup (once)
 
 ```bash
