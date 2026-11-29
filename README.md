@@ -1,10 +1,29 @@
 # Arbiot
 
-**Arbiot (Arbio + bot).** It takes a guest problem from the first message to *fixed*. Built for the Arbio track at BIG BERLIN HACK 2026.
+**Arbiot (Arbio + bot)** takes a guest problem from the first message to *fixed*.
 
 Guests chat with an AI assistant that solves what it safely can. Everything else becomes a **case** for the right team, and the backend chases each case until the fix is confirmed and the guest has been told.
 
-**Try it live: [arbiot.web.app](https://arbiot.web.app/)**. No setup needed. The hub links to the simulator, the guest chats, every team dashboard and the partner portal.
+Built at **Big Berlin Hack 2026**.
+
+<p align="center">
+  <a href="https://arbiot.web.app/"><strong>Live Demo (arbiot.web.app)</strong></a> ·
+  <a href="https://github.com/AEA1212/Arbiot/blob/main/FEATURES.md"><strong>Feature Tour</strong></a> ·
+  <a href="https://github.com/AEA1212/Arbiot/blob/main/RUNNING.md"><strong>Setup &amp; Demo Flow</strong></a> ·
+  <a href="https://github.com/AEA1212/Arbiot/blob/main/ARCHITECTURE.md"><strong>Architecture &amp; API Reference</strong></a> ·
+  <a href="#partner-tech--hackathon-ecosystem"><strong>Partners</strong></a> ·
+  <a href="#team"><strong>Team</strong></a>
+</p>
+
+> **Try it live:** [https://arbiot.web.app](https://arbiot.web.app)
+>
+> The Hub links directly to the World Simulator, live guest chats (with hands-free EU Voice Mode), all six team dashboards, the Partner Portal, and the guided Watch Demo walkthrough.
+
+## The Problem & Solution
+
+Short-term rental issues span guests, smart locks, cleaners, technicians, owners, and booking channels across cities and languages. Today, problems get lost across scattered chats and emails, while unconstrained chatbots risk leaking door codes, promising unauthorized refunds, or giving outdated answers.
+
+**Arbiot** puts AI in the background and people in the foreground. Guardrailed Gemini agents answer routine multilingual guest questions (chat and EU voice) using verified, unexpired property data while keeping secrets in a server-side vault. Deterministic backend rules catch double bookings, low batteries, and missed deadlines, while humans approve money, safety, and case closure.
 
 ## How it works
 
@@ -20,9 +39,9 @@ Guests chat with an AI assistant that solves what it safely can. Everything else
 - **Team dashboards.** Each team gets cases, a schedule, its knowledge (with expiry dates), its data, and the rules it owns.
 
 **Documentation:**
-- Product & role walkthrough: [FEATURES.md](FEATURES.md)
-- Technical architecture, APIs, frameworks, guardrails & tools: [ARCHITECTURE.md](ARCHITECTURE.md)
-- Detailed demo flow, partner logins & EU voice setup: [RUNNING.md](RUNNING.md)
+- Product & role walkthrough: [FEATURES.md](https://github.com/AEA1212/Arbiot/blob/main/FEATURES.md)
+- Technical architecture, APIs, frameworks, guardrails & tools: [ARCHITECTURE.md](https://github.com/AEA1212/Arbiot/blob/main/ARCHITECTURE.md)
+- Detailed demo flow, partner logins & EU voice setup: [RUNNING.md](https://github.com/AEA1212/Arbiot/blob/main/RUNNING.md)
 
 ## Partner Tech & Hackathon Ecosystem
 
@@ -109,20 +128,7 @@ cd backend && ../.venv/bin/uvicorn app.main:app --port 8000
 
 Open http://localhost:8000 for links to the simulator, the guest chat, every team dashboard, and the partner portal.
 
-### Run with Docker
-
-```bash
-docker build -t arbiot .
-docker run -p 8080:8080 -e GEMINI_API_KEY="your-key" arbiot
-```
-
-### Tests
-
-```bash
-cd backend && ../.venv/bin/python -m pytest -q tests   # runs offline (40 tests)
-```
-
-Full setup options, environment variables, and the demo flow are in [RUNNING.md](RUNNING.md); full API, framework, and architecture documentation is in [ARCHITECTURE.md](ARCHITECTURE.md).
+Full setup options, environment variables, tests, and the demo flow are in [RUNNING.md](https://github.com/AEA1212/Arbiot/blob/main/RUNNING.md); full API, framework, and architecture documentation is in [ARCHITECTURE.md](https://github.com/AEA1212/Arbiot/blob/main/ARCHITECTURE.md).
 
 ## Team
 
