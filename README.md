@@ -7,7 +7,7 @@ Guests chat with an AI assistant that solves what it safely can. Everything else
 Built at **Big Berlin Hack 2026**.
 
 <p align="center">
-  <a href="https://arbiot.web.app/"><strong>Live Demo (arbiot.web.app)</strong></a> ·
+  <a href="https://arbiot.web.app/"><strong>Live Demo</strong></a> ·
   <a href="https://github.com/AEA1212/Arbiot/blob/main/FEATURES.md"><strong>Feature Tour</strong></a> ·
   <a href="https://github.com/AEA1212/Arbiot/blob/main/RUNNING.md"><strong>Setup &amp; Demo Flow</strong></a> ·
   <a href="https://github.com/AEA1212/Arbiot/blob/main/ARCHITECTURE.md"><strong>Architecture &amp; API Reference</strong></a> ·
