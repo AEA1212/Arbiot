@@ -1,5 +1,7 @@
 .DS_Store
 .env
+.env.*
+!.env.example
 .venv/
 node_modules/
 *.db
@@ -10,3 +12,5 @@ frontend/dist/
 *.db-shm
 backend/.secrets/
 *service-account*.json
+*.pem
+*.key
