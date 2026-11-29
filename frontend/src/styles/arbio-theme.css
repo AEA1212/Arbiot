@@ -1803,3 +1803,82 @@ dialog::backdrop {
 .arbio-pjob-guard { padding: 0.45rem 0.65rem; border-radius: 8px; background-color: var(--ark-high-soft); color: var(--ark-high); }
 .arbio-partner-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.35rem; font-size: 0.8rem; }
 .arbio-partner-line .arbio-fin-select { min-width: 190px; }
+
+/* ---------- guest voice chat */
+.arbio-mic { min-width: 2.9rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; }
+.arbio-mic.is-recording { background-color: var(--ark-urgent); border-color: var(--ark-urgent); color: #fff; }
+.arbio-rec-dot { width: 9px; height: 9px; border-radius: 50%; background-color: var(--ark-urgent); display: inline-block; animation: arbio-rec 1s ease-in-out infinite; }
+@keyframes arbio-rec { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .arbio-rec-dot { animation: none; } }
+.arbio-speak-btn { border: 0; background: none; padding: 0 0.15rem; color: inherit; opacity: 0.8; cursor: pointer; line-height: 1; }
+.arbio-speak-btn:hover { opacity: 1; }
+.arbio-speak-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+
+/* ---------- voice conversation, docked under the chat */
+.arbio-vdock {
+  display: flex; align-items: center; gap: 1.1rem; padding: 0.9rem 1.1rem;
+  border-top: 1px solid var(--ark-divider); background-color: var(--ark-background-secondary);
+}
+.arbio-vdock-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.arbio-vdock-caption { font-size: 1rem; line-height: 1.45; max-height: 4.4em; overflow-y: auto; overflow-wrap: anywhere; }
+.arbio-vdock-ai span { opacity: 0.3; transition: opacity 0.18s; }
+.arbio-vdock-ai span.is-said { opacity: 1; }
+.arbio-vdock-end { flex: none; }
+.arbio-vdock-dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--ark-divider-strong); flex: none; }
+.arbio-vdock-dot.is-listening, .arbio-vdock-dot.is-hearing { background-color: var(--ark-ok); }
+.arbio-vdock-dot.is-hearing { animation: arbio-rec 1s ease-in-out infinite; }
+.arbio-vdock-dot.is-thinking, .arbio-vdock-dot.is-transcribing { background-color: var(--ark-medium); }
+.arbio-vdock-dot.is-speaking { background-color: var(--ark-brand-border); }
+.arbio-vdock-dot.is-error { background-color: var(--ark-urgent); }
+.arbio-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 3px; vertical-align: -0.15em; background-color: currentColor; animation: arbio-blink 1s steps(1) infinite; }
+@keyframes arbio-blink { 50% { opacity: 0; } }
+.arbio-mic-voice { background-color: var(--ark-brand); border-color: var(--ark-brand-border); color: var(--ark-dark-100); }
+.arbio-mic-voice:hover { filter: brightness(0.96); }
+@media (max-width: 575.98px) { .arbio-vdock { gap: 0.75rem; padding: 0.75rem; } .arbio-vdock .arbio-vorb { width: 84px !important; height: 84px !important; } }
+
+/* ---------- the Arbio voice orb (fluid sphere in Arbio lime; --lvl 0..1 from the live audio) */
+.arbio-vorb {
+  --lvl: 0; --spd: 1;
+  position: relative; flex: none; border: 0; padding: 0; border-radius: 50%; background: none; cursor: pointer;
+  transform: scale(calc(1 + var(--lvl) * 0.16)); transition: transform 0.08s linear;
+}
+.arbio-vorb:focus-visible { outline: 3px solid var(--ark-text-default); outline-offset: 6px; }
+.arbio-vorb-glow {
+  position: absolute; inset: -22%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(221, 242, 153, 0.75) 0%, rgba(221, 242, 153, 0.25) 45%, transparent 70%);
+  opacity: calc(0.25 + var(--lvl) * 0.75); filter: blur(4px);
+}
+.arbio-vorb-ball {
+  position: absolute; inset: 0; border-radius: 50%; overflow: hidden; isolation: isolate;
+  background: radial-gradient(circle at 50% 58%, #fbfdf2 0%, #eef8cf 42%, #ddf299 78%, #c9e57a 100%);
+  box-shadow: inset 0 -12px 26px rgba(18, 18, 18, 0.14), inset 0 10px 20px rgba(255, 255, 255, 0.75),
+              0 10px 28px -10px rgba(18, 18, 18, 0.35);
+}
+.arbio-vorb-ball i { position: absolute; border-radius: 50%; filter: blur(10px); will-change: transform; }
+.arbio-vorb-ball .b1 { width: 90%; height: 90%; left: -14%; top: -10%; mix-blend-mode: multiply;
+  background: radial-gradient(circle at 45% 45%, #cfea72 0%, rgba(207, 234, 114, 0) 68%); animation: vorb-a calc(9s * var(--spd)) ease-in-out infinite; }
+.arbio-vorb-ball .b2 { width: 80%; height: 80%; right: -18%; bottom: -14%; mix-blend-mode: multiply;
+  background: radial-gradient(circle, #a9cf45 0%, rgba(169, 207, 69, 0) 66%); animation: vorb-b calc(11s * var(--spd)) ease-in-out infinite; }
+.arbio-vorb-ball .b3 { width: 62%; height: 62%; left: 22%; top: 30%; mix-blend-mode: screen;
+  background: radial-gradient(circle, #ffffff 0%, rgba(255, 255, 255, 0) 68%); animation: vorb-c calc(7s * var(--spd)) ease-in-out infinite; }
+.arbio-vorb-ball .b4 { width: 58%; height: 58%; left: 4%; bottom: -12%; mix-blend-mode: multiply;
+  background: radial-gradient(circle, rgba(18, 18, 18, 0.22) 0%, rgba(18, 18, 18, 0) 68%); animation: vorb-b calc(13s * var(--spd)) ease-in-out infinite reverse; }
+.arbio-vorb-ball .shine { width: 46%; height: 28%; left: 18%; top: 9%; filter: blur(5px); mix-blend-mode: screen; border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 70%); }
+@keyframes vorb-a { 0%, 100% { transform: translate(0, 0) scale(1); } 33% { transform: translate(16%, 10%) scale(1.12); } 66% { transform: translate(-6%, 16%) scale(0.94); } }
+@keyframes vorb-b { 0%, 100% { transform: translate(0, 0) scale(1); } 40% { transform: translate(-18%, -12%) scale(1.15); } 70% { transform: translate(-4%, -22%) scale(0.92); } }
+@keyframes vorb-c { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-14%, -16%) scale(1.2); } }
+
+/* states: the guest talking swirls faster, thinking breathes, speaking pulses with Arbio's voice, paused rests */
+.arbio-vorb.is-hearing { --spd: 0.45; }
+.arbio-vorb.is-speaking { --spd: 0.6; }
+.arbio-vorb.is-speaking .arbio-vorb-ball .b2 { background: radial-gradient(circle, #8fbf2a 0%, rgba(143, 191, 42, 0) 66%); }
+.arbio-vorb.is-thinking, .arbio-vorb.is-transcribing { --spd: 0.35; }
+.arbio-vorb.is-thinking .arbio-vorb-ball, .arbio-vorb.is-transcribing .arbio-vorb-ball { animation: vorb-breathe 1.5s ease-in-out infinite; }
+@keyframes vorb-breathe { 50% { transform: scale(0.9); } }
+.arbio-vorb.is-paused, .arbio-vorb.is-starting, .arbio-vorb.is-error { filter: grayscale(0.85); opacity: 0.75; }
+.arbio-vorb.is-paused .arbio-vorb-ball i, .arbio-vorb.is-error .arbio-vorb-ball i { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .arbio-vorb, .arbio-vorb-ball, .arbio-vorb-ball i { animation: none !important; transition: none; }
+  .arbio-caret, .arbio-vdock-dot { animation: none !important; }
+}

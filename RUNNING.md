@@ -76,3 +76,22 @@ After 5 wrong passwords an account waits a minute.
 | `elektroblitz-berlin` | `elektroblitz-2026` | – |
 | `installateur-wagner` | `installateur-2026` | – |
 | `schadlingsfrei-wien` | `schadlingsfrei-2026` | – |
+
+## Voice chat (guest)
+
+The guest chat has a **microphone** (record up to 1 minute; the transcript lands in the message box so the guest can check
+it before sending), a **speaker** on every reply, and a **Read replies aloud** switch. Voice is only a way in and out of
+the normal chat: what the guest sends still goes through the same AI, guardrails, cases and approvals.
+
+- Speech-to-Text: Google Cloud Speech-to-Text v2, model `chirp_3`, automatic language detection.
+- Text-to-Speech: Google Cloud Text-to-Speech, Chirp 3 HD voice `Kore` in the reply's language.
+- Both run in the **EU** region (`GCP_SPEECH_LOCATION=eu`). Audio is never stored or logged.
+
+Setup (once): enable *Cloud Speech-to-Text API* and *Cloud Text-to-Speech API* in the project, then
+```bash
+gcloud auth application-default login
+gcloud auth application-default set-quota-project <PROJECT_ID>
+```
+and set `GCP_PROJECT=<PROJECT_ID>` in `.env`. (Or use a service account key: `GOOGLE_APPLICATION_CREDENTIALS=backend/.secrets/<key>.json`,
+that folder is gitignored.) Without `GCP_PROJECT`, or with `ARBIO_VOICE=0`, the voice buttons are hidden.
+Browsers allow the microphone only on `localhost` or HTTPS.

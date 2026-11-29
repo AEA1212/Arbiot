@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
 import { api, usePoll } from '../api'
+import VoiceMode from '../components/VoiceMode'
+import { useReplyPlayer } from '../lib/voice'
 
 interface Me {
   first_name: string
@@ -286,6 +288,27 @@ function ChatView({ token, onLogout }: { token: string; onLogout: () => void }) 
   // the guest's own message is shown at once, before the server has stored it and the AI has answered
   const [pending, setPending] = useState<{ text: string; afterId: number } | null>(null)
   const end = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+
+  // ---- voice: record → transcript in the box (guest checks it) · replies read aloud
+  const [voiceOn] = usePoll<{ enabled: boolean }>('/api/guest/voice/status', 60000)
+  const player = useReplyPlayer(token)
+  const [readAloud, setReadAloud] = useState<boolean>(() => {
+    try { return localStorage.getItem('arbiot.readAloud') === '1' } catch { return false }
+  })
+  const lastSpoken = useRef<number | null>(null)
+  const [voiceMode, setVoiceMode] = useState(false)
+  const voiceModeRef = useRef(false)
+  voiceModeRef.current = voiceMode
+  const startVoice = () => { player.stop(); setVoiceMode(true) }
+  useEffect(() => {
+    if (!msgs) return
+    const lastReply = [...msgs].reverse().find((m) => !m.incoming)
+    if (lastSpoken.current === null) { lastSpoken.current = lastReply?.id ?? 0; return }   // never read out the history
+    if (readAloud && !voiceModeRef.current && lastReply && lastReply.id > lastSpoken.current) void player.play(lastReply.id)
+    if (lastReply) lastSpoken.current = Math.max(lastSpoken.current, lastReply.id)
+  }, [msgs, readAloud, player])
+  const voiceReady = !!voiceOn?.enabled
 
   const pendingStored = !!pending && !!msgs?.some((m) => m.incoming && m.id > pending.afterId && m.text === pending.text)
   useEffect(() => {
@@ -381,6 +404,17 @@ function ChatView({ token, onLogout }: { token: string; onLogout: () => void }) 
           <span className="small arbio-subtle">
             Ask anything about your apartment, check-in, or stay.
           </span>
+          {voiceReady && (
+            <label className="d-inline-flex align-items-center gap-2 small mb-0 ms-auto" style={{ cursor: 'pointer' }}>
+              <input type="checkbox" className="form-check-input m-0" checked={readAloud}
+                onChange={(e) => {
+                  setReadAloud(e.target.checked)
+                  try { localStorage.setItem('arbiot.readAloud', e.target.checked ? '1' : '0') } catch { /* blocked */ }
+                  if (!e.target.checked) player.stop()
+                }} />
+              <i className="bi bi-volume-up" aria-hidden="true" /> Read replies aloud
+            </label>
+          )}
         </div>
 
         <div className="arbio-chat-messages" aria-live="polite" aria-relevant="additions">
@@ -395,8 +429,17 @@ function ChatView({ token, onLogout }: { token: string; onLogout: () => void }) 
           {msgs?.map((m) => (
             <div key={m.id} className={`arbio-bubble ${m.incoming ? 'arbio-bubble-guest-self' : 'arbio-bubble-reply'}`}>
               <div>{m.text}</div>
-              <div className="arbio-bubble-meta arbio-tabular">
-                {m.incoming ? 'You' : m.from} · {m.at}
+              <div className="arbio-bubble-meta arbio-tabular d-flex align-items-center gap-2">
+                <span>{m.incoming ? 'You' : m.from} · {m.at}</span>
+                {!m.incoming && voiceReady && (
+                  <button type="button" className="arbio-speak-btn"
+                    aria-label={player.playing === m.id ? 'Stop reading' : 'Read this message aloud'}
+                    onClick={() => (player.playing === m.id ? player.stop() : void player.play(m.id))}>
+                    {player.loading === m.id
+                      ? <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+                      : <i className={`bi ${player.playing === m.id ? 'bi-stop-circle' : 'bi-volume-up'}`} aria-hidden="true" />}
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -422,12 +465,24 @@ function ChatView({ token, onLogout }: { token: string; onLogout: () => void }) 
           </div>
         )}
 
+        {voiceMode ? (
+          <VoiceMode token={token} onActivity={reload}
+            onSaid={(said) => setPending({ text: said, afterId: Math.max(0, ...(msgs ?? []).map((m) => m.id)) })}
+            onClose={() => { setVoiceMode(false); reload() }} />
+        ) : (
         <form onSubmit={send} className="p-3 p-md-4 border-top d-flex flex-column gap-2" style={{ backgroundColor: 'var(--ark-background-secondary)' }}>
           <div className="d-flex align-items-end gap-3">
             <label htmlFor="guest-chat-input" className="visually-hidden">
               Write a message to Arbio
             </label>
+            {voiceReady && (
+              <button type="button" className="btn ark-btn ark-btn-pill arbio-mic arbio-mic-voice flex-shrink-0" onClick={startVoice}
+                disabled={sending} aria-label="Talk with Arbio (voice conversation)" title="Talk with Arbio">
+                <i className="bi bi-mic-fill" aria-hidden="true" />
+              </button>
+            )}
             <textarea
+              ref={input}
               id="guest-chat-input"
               className="form-control arbio-autogrow"
               maxLength={4000}
@@ -451,12 +506,14 @@ function ChatView({ token, onLogout }: { token: string; onLogout: () => void }) 
               <i className="bi bi-send-fill" aria-hidden="true" /> Send
             </button>
           </div>
+          {player.error && <div className="small" role="alert" style={{ color: 'var(--ark-urgent)' }}>{player.error}</div>}
           {text.length >= 3400 && (
             <div className="ark-t-mono-11uc arbio-subtle text-end">
               {text.length} / 4000 characters
             </div>
           )}
         </form>
+        )}
       </section>
     </div>
   )

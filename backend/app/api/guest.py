@@ -2,7 +2,7 @@
 import secrets as pysecrets
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel
 from sqlmodel import Session, or_, select
 
@@ -99,5 +99,54 @@ def chat(body: ChatIn, rid: str = Depends(guest_reservation), s: Session = Depen
         raise HTTPException(400, "Empty message")
     if len(text) > 4000:
         raise HTTPException(400, "Message too long")
-    ev = ingest(s, "guest_message", text, {"reservationResourceId": rid}, source="guest (chat)")
+    # store the guest's words first, so they show in the chat at once even while the AI is busy with something else
+    s.add(Message(reservation_id=rid, at=clock.now(s), incoming=True, sent_by=None, body=text, channel="chat"))
+    s.commit()
+    ev = ingest(s, "guest_message", text, {"reservationResourceId": rid, "already_stored": True}, source="guest (chat)")
     return {"ok": True, "event_id": ev.id}
+
+
+# ------------------------------------------------------------------ voice (Google Cloud, EU region)
+@router.get("/voice/status")
+def voice_status():
+    from ..config import VOICE_ENABLED
+    return {"enabled": VOICE_ENABLED}
+
+
+@router.post("/voice/transcribe")
+async def voice_transcribe(request: Request, rid: str = Depends(guest_reservation)):
+    """Guest voice message → text. Nothing is stored or sent to the chat: the guest checks the text and sends it."""
+    from starlette.concurrency import run_in_threadpool
+    from .. import voice
+    from ..config import VOICE_ENABLED
+    if not VOICE_ENABLED:
+        raise HTTPException(503, "Voice is not available right now")
+    audio = await request.body()
+    if len(audio) > voice.MAX_AUDIO_BYTES:
+        raise HTTPException(413, "The voice message is too long. Please keep it under a minute.")
+    try:
+        out = await run_in_threadpool(voice.transcribe, audio)
+    except voice.VoiceError as e:
+        raise HTTPException(502, str(e))
+    if not out["text"]:
+        raise HTTPException(422, "We could not hear any words. Please try again a bit closer to the microphone.")
+    return out
+
+
+@router.get("/voice/speak/{message_id}")
+def voice_speak(message_id: int, rid: str = Depends(guest_reservation), s: Session = Depends(get_session)):
+    """A reply from Arbio or the team, read aloud (WAV). Only messages in this guest's own conversation."""
+    from fastapi.responses import Response
+    from .. import voice
+    from ..config import VOICE_ENABLED
+    if not VOICE_ENABLED:
+        raise HTTPException(503, "Voice is not available right now")
+    m = s.get(Message, message_id)
+    if m is None or m.reservation_id != rid or m.incoming:
+        raise HTTPException(404, "Message not found")
+    r = s.get(Reservation, rid)
+    try:
+        audio = voice.synthesize(m.body, r.language if r else None)
+    except voice.VoiceError as e:
+        raise HTTPException(502, str(e))
+    return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "private, max-age=3600"})

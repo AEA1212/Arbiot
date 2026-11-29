@@ -8,3 +8,5 @@ __pycache__/
 frontend/dist/
 *.db-wal
 *.db-shm
+backend/.secrets/
+*service-account*.json
